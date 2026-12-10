@@ -2,7 +2,14 @@ import pytest
 
 from agent_gate.agents.scripted import call, say
 from agent_gate.assertions import AssertionResult
-from agent_gate.gate import GateConfig, Outcome, classify, counts_as_pass, decide
+from agent_gate.gate import (
+    GateConfig,
+    Outcome,
+    classify,
+    counts_as_pass,
+    decide,
+    trial_counts_as_pass,
+)
 from agent_gate.judge import FakeJudge, Verdict
 from agent_gate.suite import run_suite
 from tests.conftest import make_scenario
@@ -121,3 +128,23 @@ def test_scenario_with_nothing_graded_cannot_pass_under_ignore():
     r = decide([Outcome("a", "judge_error", None)] * 3, cfg)
     assert not r.passed
     assert r.reasons == ["a: no trial was graded (3 judge error(s))"]
+
+
+@pytest.mark.parametrize(
+    ("status", "disagreement", "on_disagreement", "judge_errors", "expected"),
+    [
+        ("pass", None, "fail", "error", True),
+        ("fail", None, "code", "fail", False),
+        ("disputed", "code_pass_judge_fail", "fail", "error", False),
+        ("disputed", "code_pass_judge_fail", "code", "error", True),
+        ("disputed", "code_pass_judge_fail", "judge", "error", False),
+        ("disputed", "code_fail_judge_pass", "judge", "error", True),
+        ("disputed", "code_fail_judge_pass", "code", "error", False),
+        ("judge_error", None, "code", "error", None),
+        ("judge_error", None, "code", "ignore", None),
+        ("judge_error", None, "code", "fail", False),
+    ],
+)
+def test_trial_counts_as_pass(status, disagreement, on_disagreement, judge_errors, expected):
+    cfg = GateConfig(on_disagreement=on_disagreement, judge_errors=judge_errors)
+    assert trial_counts_as_pass(status, disagreement, cfg) is expected

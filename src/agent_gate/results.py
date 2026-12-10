@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from agent_gate.gate import GateConfig, trial_counts_as_pass
 from agent_gate.matchers import MISSING
 from agent_gate.scenario import FinalState, Scenario, ToolCalled, ToolNotCalled, ToolOrder
 from agent_gate.suite import RunResult, TrialResult
@@ -45,7 +46,8 @@ def scenario_json(s: Scenario) -> dict[str, Any]:
     }
 
 
-def trial_json(t: TrialResult) -> dict[str, Any]:
+def trial_json(t: TrialResult, config: GateConfig | None = None) -> dict[str, Any]:
+    config = config or GateConfig()
     return {
         "scenario_id": t.scenario_id,
         "trial": t.trial,
@@ -53,6 +55,7 @@ def trial_json(t: TrialResult) -> dict[str, Any]:
         "status": t.status,
         "disagreement": t.disagreement,
         "code_passed": t.code_passed,
+        "counts_as_pass": trial_counts_as_pass(t.status, t.disagreement, config),
         "error": t.episode.error,
         "transcript": t.episode.events(),
         "tool_calls": [
@@ -127,7 +130,7 @@ def run_json(run: RunResult) -> dict[str, Any]:
             },
         },
         "scenarios": scenarios,
-        "trials": [trial_json(t) for t in run.trials],
+        "trials": [trial_json(t, cfg) for t in run.trials],
         "metadata": run.metadata,
     }
 

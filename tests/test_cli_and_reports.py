@@ -13,6 +13,25 @@ SCENARIOS = ROOT / "examples" / "bike_shop" / "scenarios"
 SCHEMA = json.loads((ROOT / "schema" / "results.schema.json").read_text())
 
 
+def strict(schema):
+    """The published schema with unknown fields forbidden on every object it describes.
+
+    The published schema accepts additional properties because 1.x may add fields; this
+    copy checks that everything agent-gate itself writes is listed in the schema.
+    """
+    if isinstance(schema, dict):
+        out = {k: strict(v) for k, v in schema.items()}
+        if out.get("type") == "object" and "properties" in out:
+            out["additionalProperties"] = False
+        return out
+    if isinstance(schema, list):
+        return [strict(v) for v in schema]
+    return schema
+
+
+STRICT_SCHEMA = strict(SCHEMA)
+
+
 def run_cli(*args):
     return main([str(a) for a in args])
 
@@ -98,7 +117,7 @@ def test_judge_errors_default_is_an_infra_error_not_a_gate_failure(monkeypatch, 
     assert doc["gate"]["incomplete"] is True
     assert doc["gate"]["passed"] is False
     assert doc["config"]["gate"]["judge_errors"] == "error"
-    Draft202012Validator(SCHEMA).validate(doc)
+    Draft202012Validator(STRICT_SCHEMA).validate(doc)
 
 
 def test_judge_errors_ignore_gates_on_the_rest(monkeypatch, tmp_path):
@@ -108,7 +127,9 @@ def test_judge_errors_ignore_gates_on_the_rest(monkeypatch, tmp_path):
     assert errored
     assert all(s["summary"]["graded"] == 0 for s in errored)
     assert doc["gate"]["incomplete"] is False
-    Draft202012Validator(SCHEMA).validate(doc)
+    Draft202012Validator(STRICT_SCHEMA).validate(doc)
+    errored_trials = [t for t in doc["trials"] if t["status"] == "judge_error"]
+    assert errored_trials and all(t["counts_as_pass"] is None for t in errored_trials)
     assert code == EXIT_GATE_FAILED  # scenarios with nothing graded cannot pass
 
 
@@ -118,6 +139,8 @@ def test_judge_errors_fail_counts_them_as_failures(monkeypatch, tmp_path):
     errored = [s for s in doc["scenarios"] if s["summary"]["judge_errors"]]
     assert all(s["summary"]["graded"] == s["summary"]["trials"] for s in errored)
     assert all(s["summary"]["passes"] == 0 for s in errored)
+    errored_trials = [t for t in doc["trials"] if t["status"] == "judge_error"]
+    assert errored_trials and all(t["counts_as_pass"] is False for t in errored_trials)
 
 
 @pytest.fixture(scope="module")
@@ -146,7 +169,9 @@ def v3_reports(tmp_path_factory):
 
 def test_results_json_matches_schema(v3_reports):
     doc = json.loads((v3_reports / "results.json").read_text())
-    errors = sorted(Draft202012Validator(SCHEMA).iter_errors(doc), key=lambda e: list(e.path))
+    errors = sorted(
+        Draft202012Validator(STRICT_SCHEMA).iter_errors(doc), key=lambda e: list(e.path)
+    )
     assert errors == [], [f"{list(e.path)}: {e.message}" for e in errors[:5]]
     assert doc["agent"]["label"] == "bike-shop-reference-v3"
     assert len(doc["trials"]) == 50
@@ -156,10 +181,41 @@ def test_results_json_matches_schema(v3_reports):
     assert t["tool_calls"][-1]["name"] == "book_appointment"
 
 
-def test_schema_rejects_drift(v3_reports):
+def test_strict_schema_catches_unlisted_fields(v3_reports):
     doc = json.loads((v3_reports / "results.json").read_text())
     doc["trials"][0]["unexpected"] = 1
-    assert list(Draft202012Validator(SCHEMA).iter_errors(doc))
+    assert list(Draft202012Validator(STRICT_SCHEMA).iter_errors(doc))
+
+
+def test_published_schema_accepts_unknown_fields(v3_reports):
+    # Additive 1.x fields must not break a consumer that validates with the schema.
+    doc = json.loads((v3_reports / "results.json").read_text())
+    trial = doc["trials"][0]
+    doc["future_field"] = {"x": 1}
+    doc["gate"]["suite"]["future_field"] = 1
+    doc["scenarios"][0]["summary"]["future_field"] = 1
+    trial["future_field"] = "y"
+    trial["tool_calls"][0]["future_field"] = True
+    trial["assertions"][0]["future_field"] = None
+    trial["transcript"][0]["future_field"] = []
+    Draft202012Validator(SCHEMA).validate(doc)
+
+
+def test_counts_as_pass_and_call_index_in_results(v3_reports):
+    doc = json.loads((v3_reports / "results.json").read_text())
+    policy = doc["config"]["gate"]["on_disagreement"]
+    assert policy == "fail"
+    for t in doc["trials"]:
+        assert t["counts_as_pass"] is (t["status"] == "pass")
+        n = len(t["tool_calls"])
+        for a in t["assertions"]:
+            assert a["call_index"] is None or 0 <= a["call_index"] < n
+    for s in doc["scenarios"]:
+        trials = [t for t in doc["trials"] if t["scenario_id"] == s["id"]]
+        assert s["summary"]["passes"] == sum(t["counts_as_pass"] is True for t in trials)
+    t = next(t for t in doc["trials"] if t["scenario_id"] == "book-brake-happy")
+    [wrong_turn] = [a for a in t["assertions"] if "in turn(s) [2]" in a["message"]]
+    assert t["tool_calls"][wrong_turn["call_index"]]["turn"] == 2
 
 
 def test_junit_has_one_case_per_scenario_with_failures(v3_reports):

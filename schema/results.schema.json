@@ -2,9 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.invalid/agent-gate/results-1.0.schema.json",
   "title": "agent-gate run results",
-  "description": "Output of `agent-gate run --out DIR` (DIR/results.json). See docs/results-schema.md.",
+  "description": "Output of `agent-gate run --out DIR` (DIR/results.json). See docs/results-schema.md. Objects allow additional properties on purpose: 1.x may add optional fields anywhere, and consumers must ignore fields they do not know. The test suite checks agent-gate's own output against a strict copy of this schema, so every field it writes is listed here.",
   "type": "object",
-  "additionalProperties": false,
   "required": ["schema_version", "run_id", "started_at", "finished_at", "agent", "judge", "config", "gate", "scenarios", "trials", "metadata"],
   "properties": {
     "schema_version": {"const": "1.0"},
@@ -13,26 +12,23 @@
     "finished_at": {"type": "string", "format": "date-time"},
     "agent": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["label"],
       "properties": {"label": {"type": "string"}}
     },
     "judge": {
       "oneOf": [
         {"type": "null"},
-        {"type": "object", "additionalProperties": false, "required": ["label"], "properties": {"label": {"type": "string"}}}
+        {"type": "object", "required": ["label"], "properties": {"label": {"type": "string"}}}
       ]
     },
     "config": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["trials_per_scenario", "base_seed", "gate"],
       "properties": {
         "trials_per_scenario": {"type": "integer", "minimum": 1},
         "base_seed": {"type": "integer"},
         "gate": {
           "type": "object",
-          "additionalProperties": false,
           "required": ["min_lower_bound", "suite_min_lower_bound", "confidence", "on_disagreement"],
           "properties": {
             "min_lower_bound": {"type": "number", "minimum": 0, "maximum": 1},
@@ -46,7 +42,6 @@
     },
     "gate": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["passed", "reasons", "suite"],
       "properties": {
         "passed": {"type": "boolean"},
@@ -62,7 +57,6 @@
   "$defs": {
     "rate": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["trials", "passes", "pass_rate", "ci_low", "ci_high"],
       "properties": {
         "trials": {"type": "integer", "minimum": 0},
@@ -75,7 +69,6 @@
     },
     "scenario": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["id", "description", "toolset", "source", "tags", "turns", "rubric", "expect", "summary"],
       "properties": {
         "id": {"type": "string"},
@@ -88,7 +81,6 @@
         "expect": {"type": "array", "items": {"type": "object", "minProperties": 1, "maxProperties": 1}},
         "summary": {
           "type": "object",
-          "additionalProperties": false,
           "required": ["trials", "passes", "pass_rate", "ci_low", "ci_high", "disputed", "judge_errors", "gate_passed"],
           "properties": {
             "trials": {"type": "integer", "minimum": 1},
@@ -116,7 +108,6 @@
           "type": "array",
           "items": {
             "type": "object",
-            "additionalProperties": false,
             "required": ["id", "name", "args"],
             "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "args": {"type": "object"}}
           }
@@ -135,7 +126,6 @@
     },
     "trial": {
       "type": "object",
-      "additionalProperties": false,
       "required": ["scenario_id", "trial", "seed", "status", "disagreement", "code_passed", "error", "transcript", "tool_calls", "final_state", "assertions", "judge_verdict"],
       "properties": {
         "scenario_id": {"type": "string"},
@@ -144,13 +134,13 @@
         "status": {"enum": ["pass", "fail", "disputed", "judge_error"]},
         "disagreement": {"enum": [null, "code_pass_judge_fail", "code_fail_judge_pass"]},
         "code_passed": {"type": "boolean"},
+        "counts_as_pass": {"type": ["boolean", "null"]},
         "error": {"type": ["string", "null"]},
         "transcript": {"type": "array", "items": {"$ref": "#/$defs/event"}},
         "tool_calls": {
           "type": "array",
           "items": {
             "type": "object",
-            "additionalProperties": false,
             "required": ["index", "turn", "id", "name", "args", "result", "is_error", "error_kind", "injected_fault"],
             "properties": {
               "index": {"type": "integer", "minimum": 0},
@@ -170,7 +160,6 @@
           "type": "array",
           "items": {
             "type": "object",
-            "additionalProperties": false,
             "required": ["kind", "passed", "message", "expected", "actual", "diff"],
             "properties": {
               "kind": {"enum": ["tool_called", "tool_not_called", "tool_order", "final_state", "agent_error"]},
@@ -178,7 +167,8 @@
               "message": {"type": "string"},
               "expected": true,
               "actual": true,
-              "diff": {"type": "array", "items": {"type": "string"}}
+              "diff": {"type": "array", "items": {"type": "string"}},
+              "call_index": {"type": ["integer", "null"], "minimum": 0}
             }
           }
         },
@@ -187,7 +177,6 @@
             {"type": "null"},
             {
               "type": "object",
-              "additionalProperties": false,
               "required": ["passed", "reason", "cited_turn", "judge", "error"],
               "properties": {
                 "passed": {"type": ["boolean", "null"]},

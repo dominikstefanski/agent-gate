@@ -31,6 +31,9 @@ class AssertionResult:
     expected: Any = None
     actual: Any = None
     diff: list[str] = field(default_factory=list)
+    # 0-based index into the trial's tool calls (results.json ``tool_calls[].index``) of
+    # the one call this result is about, or None when it concerns no single call.
+    call_index: int | None = None
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -40,6 +43,7 @@ class AssertionResult:
             "expected": _jsonable(self.expected),
             "actual": _jsonable(self.actual),
             "diff": self.diff,
+            "call_index": self.call_index,
         }
 
 
@@ -60,6 +64,8 @@ def format_call(name: str, args: dict[str, Any] | None) -> str:
 
 
 def _where(index: int, rec: CallRecord) -> str:
+    # Messages are for people and count calls from 1; ``call_index`` and
+    # ``tool_calls[].index`` count from 0, so "call #3" is call_index 2.
     return f"call #{index + 1} (turn {rec.turn})"
 
 
@@ -104,7 +110,9 @@ def check_tool_called(e: ToolCalled, calls: list[CallRecord]) -> AssertionResult
 
     if in_turn:
         i, c = in_turn[0]
-        return AssertionResult("tool_called", True, f"{wanted} matched {_where(i, c)}", expected)
+        return AssertionResult(
+            "tool_called", True, f"{wanted} matched {_where(i, c)}", expected, call_index=i
+        )
 
     if arg_matches:
         turns = sorted({c.turn for _, c in arg_matches})
@@ -114,6 +122,7 @@ def check_tool_called(e: ToolCalled, calls: list[CallRecord]) -> AssertionResult
             f"expected {wanted}; a matching call was made but in turn(s) {turns}",
             expected=expected,
             actual={"turns": turns},
+            call_index=arg_matches[0][0],
         )
 
     i, closest, mismatches = min(scored, key=lambda item: len(item[2]))
@@ -128,6 +137,7 @@ def check_tool_called(e: ToolCalled, calls: list[CallRecord]) -> AssertionResult
         expected=expected,
         actual=closest.call.args,
         diff=diff,
+        call_index=i,
     )
 
 
@@ -145,6 +155,7 @@ def check_tool_not_called(e: ToolNotCalled, calls: list[CallRecord]) -> Assertio
                 f" {format_call(c.call.name, c.call.args)}",
                 expected=expected,
                 actual=c.call.args,
+                call_index=i,
             )
     return AssertionResult("tool_not_called", True, f"{banned} was not called", expected)
 

@@ -69,6 +69,21 @@ class GateConfig:
     judge_errors: JudgeErrorPolicy = "error"
 
 
+def trial_counts_as_pass(
+    status: TrialStatus, disagreement: Disagreement | None, config: GateConfig
+) -> bool | None:
+    """How one trial counts toward the gate: True/False, or None when it is left out.
+
+    A ``judge_error`` trial is left out of the numerator and the denominator unless
+    ``judge_errors`` is ``fail``, where it counts as a failure. Every other trial is in the
+    denominator and counts as a pass per ``counts_as_pass``. ``decide`` uses this, and
+    results.json writes its value per trial as ``counts_as_pass``.
+    """
+    if status == "judge_error" and config.judge_errors != "fail":
+        return None
+    return counts_as_pass(status, disagreement, config.on_disagreement)
+
+
 @dataclass(frozen=True)
 class ScenarioSummary:
     scenario_id: str
@@ -127,12 +142,9 @@ def decide(outcomes: Sequence[Outcome], config: GateConfig) -> GateResult:
         errored_total += errored
         # Under "error" and "ignore" an errored trial is unconfirmed, so it is in neither
         # the numerator nor the denominator; under "fail" it stays in as a failure.
-        graded_items = [
-            o for o in items if config.judge_errors == "fail" or o.status != "judge_error"
-        ]
-        passes = sum(
-            counts_as_pass(o.status, o.disagreement, config.on_disagreement) for o in graded_items
-        )
+        counted = [trial_counts_as_pass(o.status, o.disagreement, config) for o in items]
+        graded_items = [c for c in counted if c is not None]
+        passes = sum(graded_items)
         ci = wilson_interval(passes, len(graded_items), config.confidence)
         ok = ci.low >= config.min_lower_bound
         if not graded_items:

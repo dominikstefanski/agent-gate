@@ -53,6 +53,9 @@ def test_failure_messages_show_closest_call_and_diff(scenario):
     assert not called.passed
     assert called.diff == ["args.value: expected 'new', got 'NEW'"]
     assert "closest was call #2 (turn 2) write(key='a', value='NEW', tags=['x'])" in called.message
+    # Messages count calls from 1; call_index is 0-based like tool_calls[].index.
+    assert called.call_index == 1 and called.to_json()["call_index"] == 1
+    assert state.call_index is None and order.call_index is None
     assert not_called.passed and order.passed
     assert not state.passed
     assert state.message == "expected notes.a == 'new', got 'NEW'"
@@ -78,6 +81,8 @@ def test_exact_mode_and_times_and_turn():
     assert not exact.passed and exact.diff == ["args.tags: unexpected key (value [])"]
     assert times.passed
     assert not turn.passed and "in turn(s) [2]" in turn.message
+    assert turn.call_index == 1  # the matching call made in the wrong turn
+    assert exact.call_index == 1 and times.call_index is None
 
 
 def test_never_called_and_order_messages():
@@ -129,3 +134,18 @@ def test_tool_called_without_args_matches_any_call():
     assert isinstance(s.expect[0], ToolCalled)
     [r] = evaluate(s, run_trial(s, ScriptedModel(good_script())))
     assert r.passed
+
+
+def test_call_index_on_pass_and_on_a_banned_call():
+    s = make_scenario(
+        turns=[{"user": "write a"}],
+        expect=[
+            {"tool_called": {"name": "write", "args": {"key": "a"}}},
+            {"tool_not_called": {"name": "write"}},
+        ],
+    )
+    script = [say("", call("lookup", key="a"), call("write", key="a", value="v")), say("done")]
+    called, banned = evaluate(s, run_trial(s, ScriptedModel(script)))
+    assert called.passed and called.call_index == 1
+    assert "matched call #2" in called.message
+    assert not banned.passed and banned.call_index == 1
