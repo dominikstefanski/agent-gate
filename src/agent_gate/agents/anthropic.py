@@ -1,6 +1,6 @@
 """Agent adapter for the Claude Messages API (``anthropic`` SDK).
 
-Translation choices worth knowing:
+Translation choices:
 
 * Assistant turns this adapter produced are replayed with their original content blocks
   (``AssistantMessage.raw``), including thinking blocks. Current Claude models check that

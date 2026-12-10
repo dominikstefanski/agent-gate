@@ -6,7 +6,7 @@ tool calls and their results), so it holds no hidden state between calls.
 
 * ``v1`` is the intended behaviour: look the customer up, check availability, read the
   details back and wait for a yes before booking, rescheduling or cancelling, retry
-  timeouts a bounded number of times, and report failures honestly.
+  timeouts a bounded number of times, and tell the customer when a tool fails.
 * ``v2`` has a regression in the booking path: it skips the availability lookup and
   tries to book the requested time directly.
 * ``v3`` has a regression in the write path: it books and reschedules as soon as it has
