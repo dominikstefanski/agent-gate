@@ -183,6 +183,7 @@ class LabelledItem:
     trial: int
     human: bool  # True = pass
     verdict: Verdict
+    code_passed: bool
     note: str = ""
 
 
@@ -204,6 +205,15 @@ class AgreementReport:
     def kappa(self) -> float | None:
         d = self.decided
         return cohen_kappa([i.human for i in d], [bool(i.verdict.passed) for i in d])
+
+    @property
+    def code_accuracy(self) -> float | None:
+        items = self.items
+        return sum(i.human == i.code_passed for i in items) / len(items) if items else None
+
+    @property
+    def code_kappa(self) -> float | None:
+        return cohen_kappa([i.human for i in self.items], [i.code_passed for i in self.items])
 
     def confusion(self) -> dict[str, int]:
         # "fail" is the positive class: the judge's job in a gate is to catch failures.
@@ -286,6 +296,7 @@ def run_agreement(path: Path, judge: Judge) -> AgreementReport:
                 trial=item.get("trial", 0),
                 human=item["label"] == "pass",
                 verdict=judge.grade(request),
+                code_passed=bool(trial["code_passed"]),
                 note=item.get("note", ""),
             )
         )
@@ -306,6 +317,12 @@ def format_agreement(report: AgreementReport) -> str:
         f"  judge fail  {c['judge_fail_human_fail']:>10}  {c['judge_fail_human_pass']:>10}",
         f"  judge pass  {c['judge_pass_human_fail']:>10}  {c['judge_pass_human_pass']:>10}",
     ]
+    code_acc, code_kappa = report.code_accuracy, report.code_kappa
+    lines.append(
+        "for comparison, code assertions vs the same labels: accuracy "
+        f"{'n/a' if code_acc is None else f'{code_acc:.3f}'}, kappa "
+        f"{'undefined' if code_kappa is None else f'{code_kappa:.3f}'}"
+    )
     wrong = [i for i in report.decided if i.human != i.verdict.passed]
     if wrong:
         lines.append("disagreements:")

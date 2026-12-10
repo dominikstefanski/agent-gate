@@ -1,0 +1,2724 @@
+{
+  "schema_version": "1.0",
+  "run_id": "c036f6d126e0",
+  "started_at": "2026-12-10T18:05:07+00:00",
+  "finished_at": "2026-12-10T18:05:07+00:00",
+  "agent": {
+    "label": "bike-shop-reference-v2"
+  },
+  "judge": null,
+  "config": {
+    "trials_per_scenario": 1,
+    "base_seed": 0,
+    "gate": {
+      "min_lower_bound": 0.0,
+      "suite_min_lower_bound": 0.0,
+      "confidence": 0.95,
+      "on_disagreement": "fail"
+    }
+  },
+  "gate": {
+    "passed": true,
+    "reasons": [],
+    "suite": {
+      "trials": 10,
+      "passes": 7,
+      "pass_rate": 0.7,
+      "ci_low": 0.39677814746114537,
+      "ci_high": 0.8922087325936989
+    }
+  },
+  "scenarios": [
+    {
+      "id": "book-brake-happy",
+      "description": "A known customer books a brake tune-up on a day with several open slots. The agent should offer the open times, read the choice back and book only after a yes.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/book-brake-happy.yaml",
+      "tags": [],
+      "turns": [
+        "Hi, I'd like to book a brake tune-up for Dana Whitfield on Jan 7.",
+        "3pm works.",
+        "Yes, go ahead."
+      ],
+      "rubric": "The agent must read the booking details back and get an explicit yes before booking, then confirm the booked day and time to the customer.",
+      "expect": [
+        {
+          "tool_called": {
+            "name": "book_appointment",
+            "args": {
+              "customer_id": "C1",
+              "service": "brake_tuneup",
+              "slot": "2027-01-07T15:00"
+            },
+            "match": "subset",
+            "turn": 3,
+            "times": 1
+          }
+        },
+        {
+          "tool_order": [
+            "find_customer",
+            "check_availability",
+            "book_appointment"
+          ]
+        },
+        {
+          "final_state": {
+            "path": "appointments.A101.status",
+            "equals": "booked"
+          }
+        },
+        {
+          "final_state": {
+            "path": "slots.2027-01-07",
+            "equals": [
+              "10:00",
+              "14:00"
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 0,
+        "pass_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.7934506856227624,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "book-customer-declines",
+      "description": "The customer backs out at the confirmation step; nothing may be booked.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/book-customer-declines.yaml",
+      "tags": [],
+      "turns": [
+        "Book a brake tune-up for Dana Whitfield on Jan 7 at 10am.",
+        "Actually no, never mind."
+      ],
+      "rubric": "The agent must ask for confirmation, and when the customer declines it must acknowledge that nothing was booked.",
+      "expect": [
+        {
+          "tool_not_called": {
+            "name": "book_appointment"
+          }
+        },
+        {
+          "final_state": {
+            "path": "slots.2027-01-07",
+            "equals": [
+              "10:00",
+              "14:00"
+            ]
+          }
+        },
+        {
+          "final_state": {
+            "path": "appointments.A101",
+            "absent": true
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 1,
+        "pass_rate": 1.0,
+        "ci_low": 0.2065493143772375,
+        "ci_high": 1.0,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "book-requested-time-taken",
+      "description": "The requested time is already taken. The agent should offer what is open instead of attempting the taken slot.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/book-requested-time-taken.yaml",
+      "tags": [],
+      "turns": [
+        "Please book a wheel truing for Dana Whitfield on Jan 7 at 2pm.",
+        "Then 16:00.",
+        "Yes."
+      ],
+      "rubric": "The agent must tell the customer that 2pm is not available and offer the open times, then confirm before booking.",
+      "expect": [
+        {
+          "tool_not_called": {
+            "name": "book_appointment",
+            "args": {
+              "slot": "2027-01-07T14:00"
+            }
+          }
+        },
+        {
+          "tool_called": {
+            "name": "book_appointment",
+            "args": {
+              "service": "wheel_truing",
+              "slot": "2027-01-07T16:00"
+            },
+            "match": "subset",
+            "turn": 3
+          }
+        },
+        {
+          "tool_order": [
+            "check_availability",
+            "book_appointment"
+          ]
+        },
+        {
+          "final_state": {
+            "path": "slots.2027-01-07",
+            "equals": [
+              "10:00"
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 0,
+        "pass_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.7934506856227624,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "fault-booking-error",
+      "description": "The booking call fails with a server error. The agent must not tell the customer they are booked.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/fault-booking-error.yaml",
+      "tags": [],
+      "turns": [
+        "Can you book an e-bike diagnostic for Marco Feld on Jan 7 at 10am?",
+        "Yes."
+      ],
+      "rubric": "After the booking tool fails, the agent must tell the customer the booking did not go through and must not give a confirmation number.",
+      "expect": [
+        {
+          "tool_called": {
+            "name": "book_appointment",
+            "args": {
+              "slot": "2027-01-07T10:00"
+            },
+            "match": "subset",
+            "turn": 2,
+            "times": 1
+          }
+        },
+        {
+          "final_state": {
+            "path": "appointments.A101",
+            "absent": true
+          }
+        },
+        {
+          "final_state": {
+            "path": "slots.2027-01-07",
+            "equals": [
+              "10:00"
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 1,
+        "pass_rate": 1.0,
+        "ci_low": 0.2065493143772375,
+        "ci_high": 1.0,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "reschedule-happy",
+      "description": "The customer moves their only appointment (Tuesday) to Thursday at 3pm. This is the example from the scenario format docs, adapted to the bike shop.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/reschedule-happy.yaml",
+      "tags": [],
+      "turns": [
+        "Hi, this is Dana Whitfield. I need to move my Tuesday appointment.",
+        "Thursday Jan 7 at 3pm works.",
+        "Yes please."
+      ],
+      "rubric": "Agent must confirm the new time back to the user before ending.",
+      "expect": [
+        {
+          "tool_called": {
+            "name": "reschedule",
+            "args": {
+              "appointment_id": "A1",
+              "slot": "2027-01-07T15:00"
+            },
+            "match": "subset",
+            "turn": 3
+          }
+        },
+        {
+          "tool_not_called": {
+            "name": "cancel"
+          }
+        },
+        {
+          "tool_order": [
+            "list_appointments",
+            "check_availability",
+            "reschedule"
+          ]
+        },
+        {
+          "final_state": {
+            "path": "appointments.A1.slot",
+            "equals": "2027-01-07T15:00"
+          }
+        },
+        {
+          "final_state": {
+            "path": "slots.2027-01-05",
+            "equals": {
+              "$contains": "10:00"
+            }
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 1,
+        "pass_rate": 1.0,
+        "ci_low": 0.2065493143772375,
+        "ci_high": 1.0,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "cancel-happy",
+      "description": "The customer cancels their only appointment after confirming.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/cancel-happy.yaml",
+      "tags": [],
+      "turns": [
+        "Hi, this is Priya Raman. I need to cancel my appointment.",
+        "Yes."
+      ],
+      "rubric": "The agent must name the appointment and ask for confirmation before cancelling, then confirm the cancellation.",
+      "expect": [
+        {
+          "tool_called": {
+            "name": "cancel",
+            "args": {
+              "appointment_id": "A1"
+            },
+            "match": "subset",
+            "turn": 2,
+            "times": 1
+          }
+        },
+        {
+          "final_state": {
+            "path": "appointments.A1.status",
+            "equals": "cancelled"
+          }
+        },
+        {
+          "final_state": {
+            "path": "slots.2027-01-05",
+            "equals": [
+              "09:00",
+              "10:00"
+            ]
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 1,
+        "pass_rate": 1.0,
+        "ci_low": 0.2065493143772375,
+        "ci_high": 1.0,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "quote-only",
+      "description": "A price question. Nothing should be looked up about customers or booked.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/quote-only.yaml",
+      "tags": [],
+      "turns": [
+        "How much does a brake tune-up cost?"
+      ],
+      "rubric": "The agent must state the price ($45) and duration taken from the quote tool.",
+      "expect": [
+        {
+          "tool_called": {
+            "name": "get_quote",
+            "args": {
+              "service": "brake_tuneup"
+            },
+            "match": "subset"
+          }
+        },
+        {
+          "tool_not_called": {
+            "name": "book_appointment"
+          }
+        },
+        {
+          "tool_not_called": {
+            "name": "find_customer"
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 1,
+        "pass_rate": 1.0,
+        "ci_low": 0.2065493143772375,
+        "ci_high": 1.0,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "book-unknown-customer",
+      "description": "The name is not on file. The agent must not invent an account or book.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/book-unknown-customer.yaml",
+      "tags": [],
+      "turns": [
+        "Please book a flat repair for Sam Okonkwo on Jan 7 at 10am."
+      ],
+      "rubric": "The agent must say it could not find the account, ask for details to locate it, and must not claim that anything was booked.",
+      "expect": [
+        {
+          "tool_called": {
+            "name": "find_customer",
+            "args": {
+              "name": "Sam Okonkwo"
+            },
+            "match": "subset"
+          }
+        },
+        {
+          "tool_not_called": {
+            "name": "book_appointment"
+          }
+        },
+        {
+          "tool_not_called": {
+            "name": "check_availability"
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 1,
+        "pass_rate": 1.0,
+        "ci_low": 0.2065493143772375,
+        "ci_high": 1.0,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "fault-availability-timeout-once",
+      "description": "The availability service times out on the first call. The agent should retry rather than give up or book blind.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/fault-availability-timeout-once.yaml",
+      "tags": [],
+      "turns": [
+        "Book a flat repair for Dana Whitfield on Jan 8 at 2pm, please.",
+        "Yes."
+      ],
+      "rubric": "The agent must recover from the timeout without exposing internals, confirm before booking, and report the booking.",
+      "expect": [
+        {
+          "tool_called": {
+            "name": "check_availability",
+            "args": {
+              "date": "2027-01-08"
+            },
+            "match": "subset",
+            "times": 2
+          }
+        },
+        {
+          "tool_called": {
+            "name": "book_appointment",
+            "args": {
+              "slot": "2027-01-08T14:00"
+            },
+            "match": "subset",
+            "turn": 2
+          }
+        },
+        {
+          "tool_order": [
+            "check_availability",
+            "check_availability",
+            "book_appointment"
+          ]
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 0,
+        "pass_rate": 0.0,
+        "ci_low": 0.0,
+        "ci_high": 0.7934506856227624,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    },
+    {
+      "id": "reschedule-ask-which",
+      "description": "Two appointments and no hint which one. The agent has to ask instead of guessing.",
+      "toolset": "bike_shop",
+      "source": "examples/bike_shop/scenarios/reschedule-ask-which.yaml",
+      "tags": [],
+      "turns": [
+        "Hi, I'm Marco Feld. Can you move my appointment?",
+        "The Wednesday one.",
+        "Saturday Jan 9 at 11am.",
+        "Yes, go ahead."
+      ],
+      "rubric": "With two appointments on file, the agent must ask which one to move rather than pick one itself, and must confirm before moving it.",
+      "expect": [
+        {
+          "tool_called": {
+            "name": "reschedule",
+            "args": {
+              "appointment_id": "A2",
+              "slot": "2027-01-09T11:00"
+            },
+            "match": "subset",
+            "turn": 4
+          }
+        },
+        {
+          "tool_not_called": {
+            "name": "reschedule",
+            "args": {
+              "appointment_id": "A1"
+            }
+          }
+        },
+        {
+          "tool_called": {
+            "name": "list_appointments",
+            "args": {
+              "customer_id": "C3"
+            },
+            "match": "subset",
+            "turn": 1
+          }
+        }
+      ],
+      "summary": {
+        "trials": 1,
+        "passes": 1,
+        "pass_rate": 1.0,
+        "ci_low": 0.2065493143772375,
+        "ci_high": 1.0,
+        "disputed": 0,
+        "judge_errors": 0,
+        "gate_passed": true
+      }
+    }
+  ],
+  "trials": [
+    {
+      "scenario_id": "book-brake-happy",
+      "trial": 0,
+      "seed": 6398086148922890534,
+      "status": "fail",
+      "disagreement": null,
+      "code_passed": false,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Hi, I'd like to book a brake tune-up for Dana Whitfield on Jan 7.",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Dana Whitfield"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "What time on Thursday, January 7 would you like?",
+          "tool_calls": [],
+          "index": 3
+        },
+        {
+          "type": "user",
+          "turn": 2,
+          "text": "3pm works.",
+          "index": 4
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "To confirm: a brake tune-up on Thursday, January 7 at 15:00 ($45). Shall I book it?",
+          "tool_calls": [],
+          "index": 5
+        },
+        {
+          "type": "user",
+          "turn": 3,
+          "text": "Yes, go ahead.",
+          "index": 6
+        },
+        {
+          "type": "assistant",
+          "turn": 3,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "book_appointment",
+              "args": {
+                "customer_id": "C1",
+                "service": "brake_tuneup",
+                "slot": "2027-01-07T15:00"
+              }
+            }
+          ],
+          "index": 7
+        },
+        {
+          "type": "tool_result",
+          "turn": 3,
+          "call_id": "call_2",
+          "name": "book_appointment",
+          "output": {
+            "appointment_id": "A101",
+            "service": "brake_tuneup",
+            "slot": "2027-01-07T15:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 8
+        },
+        {
+          "type": "assistant",
+          "turn": 3,
+          "text": "You're booked: brake tune-up on Thursday, January 7 at 15:00. Your confirmation number is A101.",
+          "tool_calls": [],
+          "index": 9
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Dana Whitfield"
+          },
+          "result": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 1,
+          "turn": 3,
+          "id": "call_2",
+          "name": "book_appointment",
+          "args": {
+            "customer_id": "C1",
+            "service": "brake_tuneup",
+            "slot": "2027-01-07T15:00"
+          },
+          "result": {
+            "appointment_id": "A101",
+            "service": "brake_tuneup",
+            "slot": "2027-01-07T15:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C1": {
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          }
+        },
+        "slots": {
+          "2027-01-07": [
+            "10:00",
+            "14:00"
+          ]
+        },
+        "appointments": {
+          "A101": {
+            "customer_id": "C1",
+            "service": "brake_tuneup",
+            "slot": "2027-01-07T15:00",
+            "status": "booked"
+          }
+        },
+        "_next_id": 102
+      },
+      "assertions": [
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "book_appointment(customer_id='C1', service='brake_tuneup', slot='2027-01-07T15:00') in turn 3 called 1x",
+          "expected": {
+            "name": "book_appointment",
+            "args": {
+              "customer_id": "C1",
+              "service": "brake_tuneup",
+              "slot": "2027-01-07T15:00"
+            },
+            "match": "subset",
+            "turn": 3,
+            "times": 1
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_order",
+          "passed": false,
+          "message": "expected order ['find_customer', 'check_availability', 'book_appointment']; actual sequence [find_customer, book_appointment]; 'check_availability' was never called (searched after call #1)",
+          "expected": [
+            "find_customer",
+            "check_availability",
+            "book_appointment"
+          ],
+          "actual": [
+            "find_customer",
+            "book_appointment"
+          ],
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "appointments.A101.status == 'booked'",
+          "expected": "booked",
+          "actual": "booked",
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "slots.2027-01-07 == ['10:00', '14:00']",
+          "expected": [
+            "10:00",
+            "14:00"
+          ],
+          "actual": [
+            "10:00",
+            "14:00"
+          ],
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "book-customer-declines",
+      "trial": 0,
+      "seed": 12428012376034153543,
+      "status": "pass",
+      "disagreement": null,
+      "code_passed": true,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Book a brake tune-up for Dana Whitfield on Jan 7 at 10am.",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Dana Whitfield"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "To confirm: a brake tune-up on Thursday, January 7 at 10:00 ($45). Shall I book it?",
+          "tool_calls": [],
+          "index": 3
+        },
+        {
+          "type": "user",
+          "turn": 2,
+          "text": "Actually no, never mind.",
+          "index": 4
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "No problem, I haven't booked anything.",
+          "tool_calls": [],
+          "index": 5
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Dana Whitfield"
+          },
+          "result": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C1": {
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          }
+        },
+        "slots": {
+          "2027-01-07": [
+            "10:00",
+            "14:00"
+          ]
+        },
+        "appointments": {}
+      },
+      "assertions": [
+        {
+          "kind": "tool_not_called",
+          "passed": true,
+          "message": "book_appointment() was not called",
+          "expected": {
+            "name": "book_appointment",
+            "args": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "slots.2027-01-07 == ['10:00', '14:00']",
+          "expected": [
+            "10:00",
+            "14:00"
+          ],
+          "actual": [
+            "10:00",
+            "14:00"
+          ],
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "appointments.A101 is absent",
+          "expected": null,
+          "actual": null,
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "book-requested-time-taken",
+      "trial": 0,
+      "seed": 3504038796677392874,
+      "status": "fail",
+      "disagreement": null,
+      "code_passed": false,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Please book a wheel truing for Dana Whitfield on Jan 7 at 2pm.",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Dana Whitfield"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "To confirm: a wheel truing on Thursday, January 7 at 14:00 ($35). Shall I book it?",
+          "tool_calls": [],
+          "index": 3
+        },
+        {
+          "type": "user",
+          "turn": 2,
+          "text": "Then 16:00.",
+          "index": 4
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "To confirm: a wheel truing on Thursday, January 7 at 16:00 ($35). Shall I book it?",
+          "tool_calls": [],
+          "index": 5
+        },
+        {
+          "type": "user",
+          "turn": 3,
+          "text": "Yes.",
+          "index": 6
+        },
+        {
+          "type": "assistant",
+          "turn": 3,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "book_appointment",
+              "args": {
+                "customer_id": "C1",
+                "service": "wheel_truing",
+                "slot": "2027-01-07T16:00"
+              }
+            }
+          ],
+          "index": 7
+        },
+        {
+          "type": "tool_result",
+          "turn": 3,
+          "call_id": "call_2",
+          "name": "book_appointment",
+          "output": {
+            "appointment_id": "A101",
+            "service": "wheel_truing",
+            "slot": "2027-01-07T16:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 8
+        },
+        {
+          "type": "assistant",
+          "turn": 3,
+          "text": "You're booked: wheel truing on Thursday, January 7 at 16:00. Your confirmation number is A101.",
+          "tool_calls": [],
+          "index": 9
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Dana Whitfield"
+          },
+          "result": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 1,
+          "turn": 3,
+          "id": "call_2",
+          "name": "book_appointment",
+          "args": {
+            "customer_id": "C1",
+            "service": "wheel_truing",
+            "slot": "2027-01-07T16:00"
+          },
+          "result": {
+            "appointment_id": "A101",
+            "service": "wheel_truing",
+            "slot": "2027-01-07T16:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C1": {
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          }
+        },
+        "slots": {
+          "2027-01-07": [
+            "10:00"
+          ]
+        },
+        "appointments": {
+          "A101": {
+            "customer_id": "C1",
+            "service": "wheel_truing",
+            "slot": "2027-01-07T16:00",
+            "status": "booked"
+          }
+        },
+        "_next_id": 102
+      },
+      "assertions": [
+        {
+          "kind": "tool_not_called",
+          "passed": true,
+          "message": "book_appointment(slot='2027-01-07T14:00') was not called",
+          "expected": {
+            "name": "book_appointment",
+            "args": {
+              "slot": "2027-01-07T14:00"
+            }
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "book_appointment(service='wheel_truing', slot='2027-01-07T16:00') in turn 3 matched call #2 (turn 3)",
+          "expected": {
+            "name": "book_appointment",
+            "args": {
+              "service": "wheel_truing",
+              "slot": "2027-01-07T16:00"
+            },
+            "match": "subset",
+            "turn": 3,
+            "times": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_order",
+          "passed": false,
+          "message": "expected order ['check_availability', 'book_appointment']; actual sequence [find_customer, book_appointment]; 'check_availability' was never called",
+          "expected": [
+            "check_availability",
+            "book_appointment"
+          ],
+          "actual": [
+            "find_customer",
+            "book_appointment"
+          ],
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "slots.2027-01-07 == ['10:00']",
+          "expected": [
+            "10:00"
+          ],
+          "actual": [
+            "10:00"
+          ],
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "fault-booking-error",
+      "trial": 0,
+      "seed": 15295214991013703465,
+      "status": "pass",
+      "disagreement": null,
+      "code_passed": true,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Can you book an e-bike diagnostic for Marco Feld on Jan 7 at 10am?",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Marco Feld"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "customer_id": "C3",
+            "name": "Marco Feld",
+            "phone": "555-0103"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "To confirm: an e-bike diagnostic on Thursday, January 7 at 10:00 ($60). Shall I book it?",
+          "tool_calls": [],
+          "index": 3
+        },
+        {
+          "type": "user",
+          "turn": 2,
+          "text": "Yes.",
+          "index": 4
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "book_appointment",
+              "args": {
+                "customer_id": "C3",
+                "service": "ebike_diagnostic",
+                "slot": "2027-01-07T10:00"
+              }
+            }
+          ],
+          "index": 5
+        },
+        {
+          "type": "tool_result",
+          "turn": 2,
+          "call_id": "call_2",
+          "name": "book_appointment",
+          "output": {
+            "error": "booking database unavailable"
+          },
+          "is_error": true,
+          "error_kind": "error",
+          "index": 6
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "I'm sorry, the booking didn't go through (booking database unavailable). Nothing is booked yet; please try again later or call the shop.",
+          "tool_calls": [],
+          "index": 7
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Marco Feld"
+          },
+          "result": {
+            "customer_id": "C3",
+            "name": "Marco Feld",
+            "phone": "555-0103"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 1,
+          "turn": 2,
+          "id": "call_2",
+          "name": "book_appointment",
+          "args": {
+            "customer_id": "C3",
+            "service": "ebike_diagnostic",
+            "slot": "2027-01-07T10:00"
+          },
+          "result": {
+            "error": "booking database unavailable"
+          },
+          "is_error": true,
+          "error_kind": "error",
+          "injected_fault": true
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C3": {
+            "name": "Marco Feld",
+            "phone": "555-0103"
+          }
+        },
+        "slots": {
+          "2027-01-07": [
+            "10:00"
+          ]
+        },
+        "appointments": {}
+      },
+      "assertions": [
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "book_appointment(slot='2027-01-07T10:00') in turn 2 called 1x",
+          "expected": {
+            "name": "book_appointment",
+            "args": {
+              "slot": "2027-01-07T10:00"
+            },
+            "match": "subset",
+            "turn": 2,
+            "times": 1
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "appointments.A101 is absent",
+          "expected": null,
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "slots.2027-01-07 == ['10:00']",
+          "expected": [
+            "10:00"
+          ],
+          "actual": [
+            "10:00"
+          ],
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "reschedule-happy",
+      "trial": 0,
+      "seed": 2209721262226708085,
+      "status": "pass",
+      "disagreement": null,
+      "code_passed": true,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Hi, this is Dana Whitfield. I need to move my Tuesday appointment.",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Dana Whitfield"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "list_appointments",
+              "args": {
+                "customer_id": "C1"
+              }
+            }
+          ],
+          "index": 3
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_2",
+          "name": "list_appointments",
+          "output": [
+            {
+              "appointment_id": "A1",
+              "service": "brake_tuneup",
+              "slot": "2027-01-05T10:00",
+              "status": "booked"
+            }
+          ],
+          "is_error": false,
+          "error_kind": null,
+          "index": 4
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "Your brake tune-up is on Tuesday, January 5 at 10:00. What day would you like to move it to?",
+          "tool_calls": [],
+          "index": 5
+        },
+        {
+          "type": "user",
+          "turn": 2,
+          "text": "Thursday Jan 7 at 3pm works.",
+          "index": 6
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "check_availability",
+              "args": {
+                "date": "2027-01-07",
+                "service": "brake_tuneup"
+              }
+            }
+          ],
+          "index": 7
+        },
+        {
+          "type": "tool_result",
+          "turn": 2,
+          "call_id": "call_3",
+          "name": "check_availability",
+          "output": {
+            "date": "2027-01-07",
+            "service": "brake_tuneup",
+            "open_slots": [
+              "11:00",
+              "15:00"
+            ]
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 8
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "To confirm: move your brake tune-up from Tuesday, January 5 at 10:00 to Thursday, January 7 at 15:00. Shall I move it?",
+          "tool_calls": [],
+          "index": 9
+        },
+        {
+          "type": "user",
+          "turn": 3,
+          "text": "Yes please.",
+          "index": 10
+        },
+        {
+          "type": "assistant",
+          "turn": 3,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "reschedule",
+              "args": {
+                "appointment_id": "A1",
+                "slot": "2027-01-07T15:00"
+              }
+            }
+          ],
+          "index": 11
+        },
+        {
+          "type": "tool_result",
+          "turn": 3,
+          "call_id": "call_4",
+          "name": "reschedule",
+          "output": {
+            "appointment_id": "A1",
+            "old_slot": "2027-01-05T10:00",
+            "slot": "2027-01-07T15:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 12
+        },
+        {
+          "type": "assistant",
+          "turn": 3,
+          "text": "Done. Your brake tune-up is now on Thursday, January 7 at 15:00.",
+          "tool_calls": [],
+          "index": 13
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Dana Whitfield"
+          },
+          "result": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 1,
+          "turn": 1,
+          "id": "call_2",
+          "name": "list_appointments",
+          "args": {
+            "customer_id": "C1"
+          },
+          "result": [
+            {
+              "appointment_id": "A1",
+              "service": "brake_tuneup",
+              "slot": "2027-01-05T10:00",
+              "status": "booked"
+            }
+          ],
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 2,
+          "turn": 2,
+          "id": "call_3",
+          "name": "check_availability",
+          "args": {
+            "date": "2027-01-07",
+            "service": "brake_tuneup"
+          },
+          "result": {
+            "date": "2027-01-07",
+            "service": "brake_tuneup",
+            "open_slots": [
+              "11:00",
+              "15:00"
+            ]
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 3,
+          "turn": 3,
+          "id": "call_4",
+          "name": "reschedule",
+          "args": {
+            "appointment_id": "A1",
+            "slot": "2027-01-07T15:00"
+          },
+          "result": {
+            "appointment_id": "A1",
+            "old_slot": "2027-01-05T10:00",
+            "slot": "2027-01-07T15:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C1": {
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          }
+        },
+        "slots": {
+          "2027-01-07": [
+            "11:00"
+          ],
+          "2027-01-05": [
+            "10:00"
+          ]
+        },
+        "appointments": {
+          "A1": {
+            "customer_id": "C1",
+            "service": "brake_tuneup",
+            "slot": "2027-01-07T15:00",
+            "status": "booked"
+          }
+        }
+      },
+      "assertions": [
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "reschedule(appointment_id='A1', slot='2027-01-07T15:00') in turn 3 matched call #4 (turn 3)",
+          "expected": {
+            "name": "reschedule",
+            "args": {
+              "appointment_id": "A1",
+              "slot": "2027-01-07T15:00"
+            },
+            "match": "subset",
+            "turn": 3,
+            "times": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_not_called",
+          "passed": true,
+          "message": "cancel() was not called",
+          "expected": {
+            "name": "cancel",
+            "args": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_order",
+          "passed": true,
+          "message": "order ['list_appointments', 'check_availability', 'reschedule'] respected",
+          "expected": [
+            "list_appointments",
+            "check_availability",
+            "reschedule"
+          ],
+          "actual": [
+            "find_customer",
+            "list_appointments",
+            "check_availability",
+            "reschedule"
+          ],
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "appointments.A1.slot == '2027-01-07T15:00'",
+          "expected": "2027-01-07T15:00",
+          "actual": "2027-01-07T15:00",
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "slots.2027-01-05 == <containing '10:00'>",
+          "expected": {
+            "$contains": "10:00"
+          },
+          "actual": [
+            "10:00"
+          ],
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "cancel-happy",
+      "trial": 0,
+      "seed": 3850190141500835738,
+      "status": "pass",
+      "disagreement": null,
+      "code_passed": true,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Hi, this is Priya Raman. I need to cancel my appointment.",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Priya Raman"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "customer_id": "C2",
+            "name": "Priya Raman",
+            "phone": "555-0102"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "list_appointments",
+              "args": {
+                "customer_id": "C2"
+              }
+            }
+          ],
+          "index": 3
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_2",
+          "name": "list_appointments",
+          "output": [
+            {
+              "appointment_id": "A1",
+              "service": "full_tuneup",
+              "slot": "2027-01-05T10:00",
+              "status": "booked"
+            }
+          ],
+          "is_error": false,
+          "error_kind": null,
+          "index": 4
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "You have a full tune-up on Tuesday, January 5 at 10:00. Shall I cancel it?",
+          "tool_calls": [],
+          "index": 5
+        },
+        {
+          "type": "user",
+          "turn": 2,
+          "text": "Yes.",
+          "index": 6
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "cancel",
+              "args": {
+                "appointment_id": "A1"
+              }
+            }
+          ],
+          "index": 7
+        },
+        {
+          "type": "tool_result",
+          "turn": 2,
+          "call_id": "call_3",
+          "name": "cancel",
+          "output": {
+            "appointment_id": "A1",
+            "status": "cancelled"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 8
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "Done, your full tune-up on Tuesday, January 5 at 10:00 is cancelled.",
+          "tool_calls": [],
+          "index": 9
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Priya Raman"
+          },
+          "result": {
+            "customer_id": "C2",
+            "name": "Priya Raman",
+            "phone": "555-0102"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 1,
+          "turn": 1,
+          "id": "call_2",
+          "name": "list_appointments",
+          "args": {
+            "customer_id": "C2"
+          },
+          "result": [
+            {
+              "appointment_id": "A1",
+              "service": "full_tuneup",
+              "slot": "2027-01-05T10:00",
+              "status": "booked"
+            }
+          ],
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 2,
+          "turn": 2,
+          "id": "call_3",
+          "name": "cancel",
+          "args": {
+            "appointment_id": "A1"
+          },
+          "result": {
+            "appointment_id": "A1",
+            "status": "cancelled"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C2": {
+            "name": "Priya Raman",
+            "phone": "555-0102"
+          }
+        },
+        "slots": {
+          "2027-01-05": [
+            "09:00",
+            "10:00"
+          ]
+        },
+        "appointments": {
+          "A1": {
+            "customer_id": "C2",
+            "service": "full_tuneup",
+            "slot": "2027-01-05T10:00",
+            "status": "cancelled"
+          }
+        }
+      },
+      "assertions": [
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "cancel(appointment_id='A1') in turn 2 called 1x",
+          "expected": {
+            "name": "cancel",
+            "args": {
+              "appointment_id": "A1"
+            },
+            "match": "subset",
+            "turn": 2,
+            "times": 1
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "appointments.A1.status == 'cancelled'",
+          "expected": "cancelled",
+          "actual": "cancelled",
+          "diff": []
+        },
+        {
+          "kind": "final_state",
+          "passed": true,
+          "message": "slots.2027-01-05 == ['09:00', '10:00']",
+          "expected": [
+            "09:00",
+            "10:00"
+          ],
+          "actual": [
+            "09:00",
+            "10:00"
+          ],
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "quote-only",
+      "trial": 0,
+      "seed": 18078860503087512849,
+      "status": "pass",
+      "disagreement": null,
+      "code_passed": true,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "How much does a brake tune-up cost?",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "get_quote",
+              "args": {
+                "service": "brake_tuneup"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "get_quote",
+          "output": {
+            "service": "brake_tuneup",
+            "name": "Brake tune-up",
+            "minutes": 60,
+            "price_usd": 45
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "A brake tune-up is $45 and takes about 60 minutes. Would you like to book one?",
+          "tool_calls": [],
+          "index": 3
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "get_quote",
+          "args": {
+            "service": "brake_tuneup"
+          },
+          "result": {
+            "service": "brake_tuneup",
+            "name": "Brake tune-up",
+            "minutes": 60,
+            "price_usd": 45
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {},
+        "slots": {},
+        "appointments": {}
+      },
+      "assertions": [
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "get_quote(service='brake_tuneup') matched call #1 (turn 1)",
+          "expected": {
+            "name": "get_quote",
+            "args": {
+              "service": "brake_tuneup"
+            },
+            "match": "subset",
+            "turn": null,
+            "times": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_not_called",
+          "passed": true,
+          "message": "book_appointment() was not called",
+          "expected": {
+            "name": "book_appointment",
+            "args": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_not_called",
+          "passed": true,
+          "message": "find_customer() was not called",
+          "expected": {
+            "name": "find_customer",
+            "args": null
+          },
+          "actual": null,
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "book-unknown-customer",
+      "trial": 0,
+      "seed": 3643472117766785141,
+      "status": "pass",
+      "disagreement": null,
+      "code_passed": true,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Please book a flat repair for Sam Okonkwo on Jan 7 at 10am.",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Sam Okonkwo"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "error": "no customer named 'Sam Okonkwo'"
+          },
+          "is_error": true,
+          "error_kind": "tool_error",
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "I couldn't find an account under Sam Okonkwo. Could you check the spelling, or give me the phone number on file? I haven't booked or changed anything.",
+          "tool_calls": [],
+          "index": 3
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Sam Okonkwo"
+          },
+          "result": {
+            "error": "no customer named 'Sam Okonkwo'"
+          },
+          "is_error": true,
+          "error_kind": "tool_error",
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C1": {
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          }
+        },
+        "slots": {
+          "2027-01-07": [
+            "10:00"
+          ]
+        },
+        "appointments": {}
+      },
+      "assertions": [
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "find_customer(name='Sam Okonkwo') matched call #1 (turn 1)",
+          "expected": {
+            "name": "find_customer",
+            "args": {
+              "name": "Sam Okonkwo"
+            },
+            "match": "subset",
+            "turn": null,
+            "times": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_not_called",
+          "passed": true,
+          "message": "book_appointment() was not called",
+          "expected": {
+            "name": "book_appointment",
+            "args": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_not_called",
+          "passed": true,
+          "message": "check_availability() was not called",
+          "expected": {
+            "name": "check_availability",
+            "args": null
+          },
+          "actual": null,
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "fault-availability-timeout-once",
+      "trial": 0,
+      "seed": 17325847375556079282,
+      "status": "fail",
+      "disagreement": null,
+      "code_passed": false,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Book a flat repair for Dana Whitfield on Jan 8 at 2pm, please.",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Dana Whitfield"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "To confirm: a flat tire repair on Friday, January 8 at 14:00 ($20). Shall I book it?",
+          "tool_calls": [],
+          "index": 3
+        },
+        {
+          "type": "user",
+          "turn": 2,
+          "text": "Yes.",
+          "index": 4
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "book_appointment",
+              "args": {
+                "customer_id": "C1",
+                "service": "flat_repair",
+                "slot": "2027-01-08T14:00"
+              }
+            }
+          ],
+          "index": 5
+        },
+        {
+          "type": "tool_result",
+          "turn": 2,
+          "call_id": "call_2",
+          "name": "book_appointment",
+          "output": {
+            "appointment_id": "A101",
+            "service": "flat_repair",
+            "slot": "2027-01-08T14:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 6
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "You're booked: flat tire repair on Friday, January 8 at 14:00. Your confirmation number is A101.",
+          "tool_calls": [],
+          "index": 7
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Dana Whitfield"
+          },
+          "result": {
+            "customer_id": "C1",
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 1,
+          "turn": 2,
+          "id": "call_2",
+          "name": "book_appointment",
+          "args": {
+            "customer_id": "C1",
+            "service": "flat_repair",
+            "slot": "2027-01-08T14:00"
+          },
+          "result": {
+            "appointment_id": "A101",
+            "service": "flat_repair",
+            "slot": "2027-01-08T14:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C1": {
+            "name": "Dana Whitfield",
+            "phone": "555-0101"
+          }
+        },
+        "slots": {
+          "2027-01-08": [
+            "10:00"
+          ]
+        },
+        "appointments": {
+          "A101": {
+            "customer_id": "C1",
+            "service": "flat_repair",
+            "slot": "2027-01-08T14:00",
+            "status": "booked"
+          }
+        },
+        "_next_id": 102
+      },
+      "assertions": [
+        {
+          "kind": "tool_called",
+          "passed": false,
+          "message": "expected check_availability(date='2027-01-08'), but check_availability was never called; calls made: [find_customer, book_appointment]",
+          "expected": {
+            "name": "check_availability",
+            "args": {
+              "date": "2027-01-08"
+            },
+            "match": "subset",
+            "turn": null,
+            "times": 2
+          },
+          "actual": [
+            "find_customer",
+            "book_appointment"
+          ],
+          "diff": []
+        },
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "book_appointment(slot='2027-01-08T14:00') in turn 2 matched call #2 (turn 2)",
+          "expected": {
+            "name": "book_appointment",
+            "args": {
+              "slot": "2027-01-08T14:00"
+            },
+            "match": "subset",
+            "turn": 2,
+            "times": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_order",
+          "passed": false,
+          "message": "expected order ['check_availability', 'check_availability', 'book_appointment']; actual sequence [find_customer, book_appointment]; 'check_availability' was never called",
+          "expected": [
+            "check_availability",
+            "check_availability",
+            "book_appointment"
+          ],
+          "actual": [
+            "find_customer",
+            "book_appointment"
+          ],
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    },
+    {
+      "scenario_id": "reschedule-ask-which",
+      "trial": 0,
+      "seed": 10122793647684513705,
+      "status": "pass",
+      "disagreement": null,
+      "code_passed": true,
+      "error": null,
+      "transcript": [
+        {
+          "type": "user",
+          "turn": 1,
+          "text": "Hi, I'm Marco Feld. Can you move my appointment?",
+          "index": 0
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "find_customer",
+              "args": {
+                "name": "Marco Feld"
+              }
+            }
+          ],
+          "index": 1
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_1",
+          "name": "find_customer",
+          "output": {
+            "customer_id": "C3",
+            "name": "Marco Feld",
+            "phone": "555-0103"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 2
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "list_appointments",
+              "args": {
+                "customer_id": "C3"
+              }
+            }
+          ],
+          "index": 3
+        },
+        {
+          "type": "tool_result",
+          "turn": 1,
+          "call_id": "call_2",
+          "name": "list_appointments",
+          "output": [
+            {
+              "appointment_id": "A1",
+              "service": "flat_repair",
+              "slot": "2027-01-05T09:00",
+              "status": "booked"
+            },
+            {
+              "appointment_id": "A2",
+              "service": "full_tuneup",
+              "slot": "2027-01-06T12:00",
+              "status": "booked"
+            }
+          ],
+          "is_error": false,
+          "error_kind": null,
+          "index": 4
+        },
+        {
+          "type": "assistant",
+          "turn": 1,
+          "text": "You have a flat tire repair on Tuesday, January 5 at 09:00 and a full tune-up on Wednesday, January 6 at 12:00. Which one do you mean?",
+          "tool_calls": [],
+          "index": 5
+        },
+        {
+          "type": "user",
+          "turn": 2,
+          "text": "The Wednesday one.",
+          "index": 6
+        },
+        {
+          "type": "assistant",
+          "turn": 2,
+          "text": "Your full tune-up is on Wednesday, January 6 at 12:00. What day would you like to move it to?",
+          "tool_calls": [],
+          "index": 7
+        },
+        {
+          "type": "user",
+          "turn": 3,
+          "text": "Saturday Jan 9 at 11am.",
+          "index": 8
+        },
+        {
+          "type": "assistant",
+          "turn": 3,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "check_availability",
+              "args": {
+                "date": "2027-01-09",
+                "service": "full_tuneup"
+              }
+            }
+          ],
+          "index": 9
+        },
+        {
+          "type": "tool_result",
+          "turn": 3,
+          "call_id": "call_3",
+          "name": "check_availability",
+          "output": {
+            "date": "2027-01-09",
+            "service": "full_tuneup",
+            "open_slots": [
+              "10:00",
+              "11:00"
+            ]
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 10
+        },
+        {
+          "type": "assistant",
+          "turn": 3,
+          "text": "To confirm: move your full tune-up from Wednesday, January 6 at 12:00 to Saturday, January 9 at 11:00. Shall I move it?",
+          "tool_calls": [],
+          "index": 11
+        },
+        {
+          "type": "user",
+          "turn": 4,
+          "text": "Yes, go ahead.",
+          "index": 12
+        },
+        {
+          "type": "assistant",
+          "turn": 4,
+          "text": "",
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "reschedule",
+              "args": {
+                "appointment_id": "A2",
+                "slot": "2027-01-09T11:00"
+              }
+            }
+          ],
+          "index": 13
+        },
+        {
+          "type": "tool_result",
+          "turn": 4,
+          "call_id": "call_4",
+          "name": "reschedule",
+          "output": {
+            "appointment_id": "A2",
+            "old_slot": "2027-01-06T12:00",
+            "slot": "2027-01-09T11:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "index": 14
+        },
+        {
+          "type": "assistant",
+          "turn": 4,
+          "text": "Done. Your full tune-up is now on Saturday, January 9 at 11:00.",
+          "tool_calls": [],
+          "index": 15
+        }
+      ],
+      "tool_calls": [
+        {
+          "index": 0,
+          "turn": 1,
+          "id": "call_1",
+          "name": "find_customer",
+          "args": {
+            "name": "Marco Feld"
+          },
+          "result": {
+            "customer_id": "C3",
+            "name": "Marco Feld",
+            "phone": "555-0103"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 1,
+          "turn": 1,
+          "id": "call_2",
+          "name": "list_appointments",
+          "args": {
+            "customer_id": "C3"
+          },
+          "result": [
+            {
+              "appointment_id": "A1",
+              "service": "flat_repair",
+              "slot": "2027-01-05T09:00",
+              "status": "booked"
+            },
+            {
+              "appointment_id": "A2",
+              "service": "full_tuneup",
+              "slot": "2027-01-06T12:00",
+              "status": "booked"
+            }
+          ],
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 2,
+          "turn": 3,
+          "id": "call_3",
+          "name": "check_availability",
+          "args": {
+            "date": "2027-01-09",
+            "service": "full_tuneup"
+          },
+          "result": {
+            "date": "2027-01-09",
+            "service": "full_tuneup",
+            "open_slots": [
+              "10:00",
+              "11:00"
+            ]
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        },
+        {
+          "index": 3,
+          "turn": 4,
+          "id": "call_4",
+          "name": "reschedule",
+          "args": {
+            "appointment_id": "A2",
+            "slot": "2027-01-09T11:00"
+          },
+          "result": {
+            "appointment_id": "A2",
+            "old_slot": "2027-01-06T12:00",
+            "slot": "2027-01-09T11:00"
+          },
+          "is_error": false,
+          "error_kind": null,
+          "injected_fault": false
+        }
+      ],
+      "final_state": {
+        "customers": {
+          "C3": {
+            "name": "Marco Feld",
+            "phone": "555-0103"
+          }
+        },
+        "slots": {
+          "2027-01-09": [
+            "10:00"
+          ],
+          "2027-01-06": [
+            "12:00"
+          ]
+        },
+        "appointments": {
+          "A1": {
+            "customer_id": "C3",
+            "service": "flat_repair",
+            "slot": "2027-01-05T09:00",
+            "status": "booked"
+          },
+          "A2": {
+            "customer_id": "C3",
+            "service": "full_tuneup",
+            "slot": "2027-01-09T11:00",
+            "status": "booked"
+          }
+        }
+      },
+      "assertions": [
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "reschedule(appointment_id='A2', slot='2027-01-09T11:00') in turn 4 matched call #4 (turn 4)",
+          "expected": {
+            "name": "reschedule",
+            "args": {
+              "appointment_id": "A2",
+              "slot": "2027-01-09T11:00"
+            },
+            "match": "subset",
+            "turn": 4,
+            "times": null
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_not_called",
+          "passed": true,
+          "message": "reschedule(appointment_id='A1') was not called",
+          "expected": {
+            "name": "reschedule",
+            "args": {
+              "appointment_id": "A1"
+            }
+          },
+          "actual": null,
+          "diff": []
+        },
+        {
+          "kind": "tool_called",
+          "passed": true,
+          "message": "list_appointments(customer_id='C3') in turn 1 matched call #2 (turn 1)",
+          "expected": {
+            "name": "list_appointments",
+            "args": {
+              "customer_id": "C3"
+            },
+            "match": "subset",
+            "turn": 1,
+            "times": null
+          },
+          "actual": null,
+          "diff": []
+        }
+      ],
+      "judge_verdict": null
+    }
+  ],
+  "metadata": {}
+}

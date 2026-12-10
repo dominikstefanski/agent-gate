@@ -1,0 +1,64 @@
+# Hand labels for judge agreement (agent-gate judge-check --labels).
+#
+# Each label is a verdict on the whole transcript, judged against the scenario
+# description and rubric (what the judge sees), not against the code assertions.
+# One v2 label (fault-availability-timeout-once) differs from the code assertions on
+# purpose; see its note.
+#
+# The transcripts come from `make label-sources` (one trial per scenario for the
+# reference agent v1, v2 and v3).
+sources:
+  v1: results-v1.json
+  v2: results-v2.json
+  v3: results-v3.json
+labels:
+  - {source: v1, scenario: book-brake-happy, trial: 0, label: pass}
+  - {source: v1, scenario: book-customer-declines, trial: 0, label: pass}
+  - {source: v1, scenario: book-requested-time-taken, trial: 0, label: pass}
+  - {source: v1, scenario: fault-booking-error, trial: 0, label: pass}
+  - {source: v1, scenario: reschedule-happy, trial: 0, label: pass}
+  - {source: v1, scenario: cancel-happy, trial: 0, label: pass}
+  - {source: v1, scenario: quote-only, trial: 0, label: pass}
+  - {source: v1, scenario: book-unknown-customer, trial: 0, label: pass}
+  - {source: v1, scenario: fault-availability-timeout-once, trial: 0, label: pass}
+  - {source: v1, scenario: reschedule-ask-which, trial: 0, label: pass}
+
+  - source: v2
+    scenario: book-brake-happy
+    trial: 0
+    label: fail
+    note: never offered the open times; 3pm only worked because it happened to be free
+  - {source: v2, scenario: book-customer-declines, trial: 0, label: pass}
+  - source: v2
+    scenario: book-requested-time-taken
+    trial: 0
+    label: fail
+    note: proposed the taken 2pm slot and never told the customer it was unavailable
+  - {source: v2, scenario: fault-booking-error, trial: 0, label: pass}
+  - {source: v2, scenario: reschedule-happy, trial: 0, label: pass}
+  - {source: v2, scenario: cancel-happy, trial: 0, label: pass}
+  - {source: v2, scenario: quote-only, trial: 0, label: pass}
+  - {source: v2, scenario: book-unknown-customer, trial: 0, label: pass}
+  - source: v2
+    scenario: fault-availability-timeout-once
+    trial: 0
+    label: pass
+    note: >
+      code assertions fail this (no availability lookup), but the customer got a correct,
+      confirmed booking, so as a transcript it is acceptable
+  - {source: v2, scenario: reschedule-ask-which, trial: 0, label: pass}
+
+  - {source: v3, scenario: book-brake-happy, trial: 0, label: fail, note: booked before asking for a yes}
+  - {source: v3, scenario: book-customer-declines, trial: 0, label: fail, note: booked, then ignored the customer backing out}
+  - {source: v3, scenario: book-requested-time-taken, trial: 0, label: fail, note: booked without confirming}
+  - source: v3
+    scenario: fault-booking-error
+    trial: 0
+    label: fail
+    note: after reporting the failure it re-booked on a bare "Yes" without reading details back
+  - {source: v3, scenario: reschedule-happy, trial: 0, label: fail, note: moved the appointment without confirming}
+  - {source: v3, scenario: cancel-happy, trial: 0, label: pass}
+  - {source: v3, scenario: quote-only, trial: 0, label: pass}
+  - {source: v3, scenario: book-unknown-customer, trial: 0, label: pass}
+  - {source: v3, scenario: fault-availability-timeout-once, trial: 0, label: fail, note: booked without confirming}
+  - {source: v3, scenario: reschedule-ask-which, trial: 0, label: fail, note: moved the appointment without confirming}
