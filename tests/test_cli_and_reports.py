@@ -43,11 +43,25 @@ def test_run_rejects_bad_agent_spec(capsys):
     assert "needs --model" in capsys.readouterr().err
 
 
-def test_trials_flag_must_be_positive():
-    assert (
-        run_cli("run", SCENARIOS, "--agent", "agent_gate_demo.agent:v1", "--trials", "0")
-        == EXIT_BAD_INPUT
-    )
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--trials", "0"],
+        ["--trials", "x"],
+        ["--concurrency", "0"],
+        ["--confidence", "1.5"],
+        ["--confidence", "1"],
+        ["--confidence", "0"],
+        ["--min-lower-bound", "-0.1"],
+        ["--min-lower-bound", "1.1"],
+        ["--suite-min-lower-bound", "2"],
+    ],
+)
+def test_numeric_flags_are_validated_at_parse_time(flags, capsys):
+    with pytest.raises(SystemExit) as exc:
+        run_cli("run", SCENARIOS, "--agent", "agent_gate_demo.agent:v1", *flags)
+    assert exc.value.code == EXIT_BAD_INPUT
+    assert "expected" in capsys.readouterr().err
 
 
 class BrokenJudge:

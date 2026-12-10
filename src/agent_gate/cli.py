@@ -42,6 +42,23 @@ def _rate(text: str) -> float:
     return value
 
 
+def _confidence(text: str) -> float:
+    value = float(text)
+    if not 0 < value < 1:
+        raise argparse.ArgumentTypeError(f"expected a number strictly between 0 and 1, got {text}")
+    return value
+
+
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected an integer >= 1, got {text}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"expected an integer >= 1, got {text}")
+    return value
+
+
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("paths", nargs="+", type=Path, help="scenario files or directories")
     p.add_argument(
@@ -80,7 +97,9 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.add_parser("run", help="run scenarios N times and apply the release gate")
     _common(r)
     _agent_args(r)
-    r.add_argument("--trials", type=int, default=5, help="trials per scenario (default 5)")
+    r.add_argument(
+        "--trials", type=_positive_int, default=5, help="trials per scenario (default 5)"
+    )
     r.add_argument(
         "--min-lower-bound",
         type=_rate,
@@ -93,7 +112,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=0.8,
         help="pooled Wilson lower bound required (default 0.8)",
     )
-    r.add_argument("--confidence", type=float, default=0.95)
+    r.add_argument(
+        "--confidence", type=_confidence, default=0.95, help="Wilson confidence in (0, 1)"
+    )
     r.add_argument(
         "--on-disagreement",
         choices=["fail", "code", "judge"],
@@ -107,7 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="trials whose judge produced no verdict: exit 2 (default), count as failures,"
         " or drop them from the statistics",
     )
-    r.add_argument("--concurrency", type=int, default=1, help="trials to run in parallel")
+    r.add_argument("--concurrency", type=_positive_int, default=1, help="trials to run in parallel")
     r.add_argument("--out", type=Path, help="write results.json, report.html and junit.xml here")
     r.add_argument("--quiet", action="store_true", help="only print the gate summary")
 
@@ -200,9 +221,6 @@ def _print_run(run: RunResult, quiet: bool) -> None:
 def cmd_run(args: argparse.Namespace) -> int:
     scenarios = _load(args.paths, args.plugin)
     if scenarios is None:
-        return EXIT_BAD_INPUT
-    if args.trials < 1 or args.concurrency < 1:
-        print("error: --trials and --concurrency must be >= 1", file=sys.stderr)
         return EXIT_BAD_INPUT
     try:
         system = args.system_prompt.read_text(encoding="utf-8") if args.system_prompt else None
