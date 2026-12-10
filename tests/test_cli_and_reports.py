@@ -6,6 +6,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from agent_gate.cli import EXIT_BAD_INPUT, EXIT_GATE_FAILED, EXIT_OK, main
+from agent_gate.judge import Verdict
 
 ROOT = Path(__file__).parent.parent
 SCENARIOS = ROOT / "examples" / "bike_shop" / "scenarios"
@@ -47,6 +48,62 @@ def test_trials_flag_must_be_positive():
         run_cli("run", SCENARIOS, "--agent", "agent_gate_demo.agent:v1", "--trials", "0")
         == EXIT_BAD_INPUT
     )
+
+
+class BrokenJudge:
+    label = "broken"
+
+    def grade(self, request):
+        return Verdict(None, "", error="outage")
+
+
+def run_with_broken_judge(monkeypatch, tmp_path, *extra):
+    monkeypatch.setattr("agent_gate.cli.make_judge", lambda name, model=None: BrokenJudge())
+    out = tmp_path / "out"
+    code = run_cli(
+        "run",
+        SCENARIOS,
+        "--agent",
+        "agent_gate_demo.agent:v1",
+        "--trials",
+        "3",
+        "--judge",
+        "heuristic",
+        "--quiet",
+        "--out",
+        out,
+        *extra,
+    )
+    return code, json.loads((out / "results.json").read_text())
+
+
+def test_judge_errors_default_is_an_infra_error_not_a_gate_failure(monkeypatch, tmp_path, capsys):
+    code, doc = run_with_broken_judge(monkeypatch, tmp_path)
+    assert code == EXIT_BAD_INPUT
+    assert "judge verdicts are missing" in capsys.readouterr().err
+    assert doc["gate"]["incomplete"] is True
+    assert doc["gate"]["passed"] is False
+    assert doc["config"]["gate"]["judge_errors"] == "error"
+    Draft202012Validator(SCHEMA).validate(doc)
+
+
+def test_judge_errors_ignore_gates_on_the_rest(monkeypatch, tmp_path):
+    # Every rubric scenario is unconfirmed and dropped; the rest pass on code assertions.
+    code, doc = run_with_broken_judge(monkeypatch, tmp_path, "--judge-errors", "ignore")
+    errored = [s for s in doc["scenarios"] if s["summary"]["judge_errors"]]
+    assert errored
+    assert all(s["summary"]["graded"] == 0 for s in errored)
+    assert doc["gate"]["incomplete"] is False
+    Draft202012Validator(SCHEMA).validate(doc)
+    assert code == EXIT_GATE_FAILED  # scenarios with nothing graded cannot pass
+
+
+def test_judge_errors_fail_counts_them_as_failures(monkeypatch, tmp_path):
+    code, doc = run_with_broken_judge(monkeypatch, tmp_path, "--judge-errors", "fail")
+    assert code == EXIT_GATE_FAILED
+    errored = [s for s in doc["scenarios"] if s["summary"]["judge_errors"]]
+    assert all(s["summary"]["graded"] == s["summary"]["trials"] for s in errored)
+    assert all(s["summary"]["passes"] == 0 for s in errored)
 
 
 @pytest.fixture(scope="module")

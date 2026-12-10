@@ -38,7 +38,8 @@
             "min_lower_bound": {"type": "number", "minimum": 0, "maximum": 1},
             "suite_min_lower_bound": {"type": "number", "minimum": 0, "maximum": 1},
             "confidence": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
-            "on_disagreement": {"enum": ["fail", "code", "judge"]}
+            "on_disagreement": {"enum": ["fail", "code", "judge"]},
+            "judge_errors": {"enum": ["fail", "error", "ignore"]}
           }
         }
       }
@@ -49,6 +50,7 @@
       "required": ["passed", "reasons", "suite"],
       "properties": {
         "passed": {"type": "boolean"},
+        "incomplete": {"type": "boolean"},
         "reasons": {"type": "array", "items": {"type": "string"}},
         "suite": {"$ref": "#/$defs/rate"}
       }
@@ -64,6 +66,7 @@
       "required": ["trials", "passes", "pass_rate", "ci_low", "ci_high"],
       "properties": {
         "trials": {"type": "integer", "minimum": 0},
+        "graded": {"type": "integer", "minimum": 0},
         "passes": {"type": "integer", "minimum": 0},
         "pass_rate": {"type": "number", "minimum": 0, "maximum": 1},
         "ci_low": {"type": "number", "minimum": 0, "maximum": 1},
@@ -93,6 +96,7 @@
             "pass_rate": {"type": "number", "minimum": 0, "maximum": 1},
             "ci_low": {"type": "number", "minimum": 0, "maximum": 1},
             "ci_high": {"type": "number", "minimum": 0, "maximum": 1},
+            "graded": {"type": "integer", "minimum": 0},
             "disputed": {"type": "integer", "minimum": 0},
             "judge_errors": {"type": "integer", "minimum": 0},
             "gate_passed": {"type": "boolean"}

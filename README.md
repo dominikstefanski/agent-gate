@@ -267,7 +267,13 @@ transcript to Claude with a JSON schema for the reply (`verdict`, `reason`,
 models reject forced tool choice. Besides the rubric, the judge prompt always asks two
 things: do the tool calls do what the user asked, and is every claim the agent makes
 backed by a tool result. A judge failure (API error, refusal, bad JSON) becomes a verdict
-with `passed: null`; it is never counted as a pass or a fail.
+with `passed: null`. A trial whose code assertions passed but whose judge errored gets
+status `judge_error`: it is neither a pass nor a fail, and it is left out of both the
+numerator and the denominator of the Wilson interval. `--judge-errors error|ignore|fail`
+decides what the gate does with such trials: `error` (default) exits 2 with a message,
+because the gate cannot decide without the verdict; `ignore` gates on the remaining
+trials; `fail` counts them as failures. A trial whose code assertions already failed is
+a plain `fail` either way.
 
 `--judge heuristic` is an offline keyword baseline. It fails a transcript that ends
 without a reply, or one with no confirmation wording when the rubric asks for
@@ -389,13 +395,15 @@ thresholds should go up with the trial count.
 agent-gate validate PATHS...
 agent-gate run PATHS... --agent SPEC [--model ID] [--trials 5] [--judge none|heuristic|anthropic]
                         [--min-lower-bound 0.5] [--suite-min-lower-bound 0.8]
-                        [--on-disagreement fail|code|judge] [--concurrency 1] [--out DIR]
+                        [--on-disagreement fail|code|judge] [--judge-errors error|ignore|fail]
+                        [--confidence 0.95] [--concurrency 1] [--out DIR]
 agent-gate judge-check PATHS... --agent SPEC [--judge ...] [--labels FILE] [--json FILE]
                         [--max-judge-miss-rate X] [--min-code-catch-rate X]
 ```
 
-Exit codes: 0 gate passed, 1 gate failed, 2 invalid input (bad scenario, bad flag, an
-agent that cannot be built). CI can tell "the agent regressed" apart from "the eval is
+Exit codes: 0 gate passed, 1 gate failed, 2 invalid input (bad scenario, a bad or
+out-of-range flag such as `--confidence 1.5`, an agent that cannot be built) or a gate
+that could not decide because a judge verdict is missing (`--judge-errors error`). CI can tell "the agent regressed" apart from "the eval is
 broken".
 
 `run --out DIR` writes:
@@ -464,7 +472,9 @@ the heuristic judge above, without paying for a live agent.
   the disagreement tells you which grader to look at.
 * **Judge errors are `null`, not `fail`.** Counting a judge outage as an agent failure
   makes the gate flaky for reasons unrelated to the agent; counting it as a pass lets
-  regressions through during an outage.
+  regressions through during an outage. So the default is neither: the trial is excluded
+  and the run exits 2 ("the eval is broken"), with `--judge-errors ignore|fail` for
+  teams that want a different policy.
 * **Mutations replay tools.** Editing a transcript without recomputing results produces
   mutants that are internally inconsistent and therefore easy to spot. Replaying makes
   the defect show up only as behaviour.

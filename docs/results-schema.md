@@ -19,17 +19,21 @@ keep the major version; renamed or removed fields bump it.
 | `judge` | object or null | `{"label": "anthropic:claude-opus-5-5"}`; null when no judge ran |
 | `config.trials_per_scenario` | int | N |
 | `config.base_seed` | int | base for per-trial seeds |
-| `config.gate` | object | `min_lower_bound`, `suite_min_lower_bound`, `confidence`, `on_disagreement` (`fail` / `code` / `judge`) |
+| `config.gate` | object | `min_lower_bound`, `suite_min_lower_bound`, `confidence`, `on_disagreement` (`fail` / `code` / `judge`), `judge_errors` (`fail` / `error` / `ignore`, default `error`; absent in files written before it existed) |
 | `gate.passed` | bool | the release decision |
+| `gate.incomplete` | bool | true when a trial has no judge verdict and `judge_errors` is `error`: the gate could not decide, the CLI exits 2 and `passed` is false. Absent in older files (treat as false) |
 | `gate.reasons` | string[] | why it failed (empty when it passed) |
 | `gate.suite` | rate | all trials pooled (see *rate* below) |
 | `scenarios` | scenario[] | one entry per scenario, in run order |
 | `trials` | trial[] | one entry per (scenario, trial) |
 | `metadata` | object | free-form; empty today |
 
-A *rate* is `{trials, passes, pass_rate, ci_low, ci_high}`, where `ci_low`/`ci_high` is
-the Wilson score interval at `config.gate.confidence`. `passes` counts trials that count
-as passing under the disagreement policy.
+A *rate* is `{trials, graded, passes, pass_rate, ci_low, ci_high}`, where `ci_low`/`ci_high`
+is the Wilson score interval at `config.gate.confidence`. `passes` counts trials that count
+as passing under the disagreement policy. `graded` is the Wilson denominator: `trials`
+minus the trials whose judge errored, unless `judge_errors` is `fail` (then it equals
+`trials`); `pass_rate` is `passes / graded`. `graded` is additive and absent in older
+files (treat as `trials`).
 
 ## scenario
 
@@ -50,7 +54,7 @@ as passing under the disagreement policy.
 | `scenario_id` | string | |
 | `trial` | int | 0-based index |
 | `seed` | int | seed used for this trial's fault injection |
-| `status` | enum | `pass`, `fail`, `disputed` (code and judge disagree), `judge_error` (code passed, judge produced no verdict) |
+| `status` | enum | `pass`, `fail`, `disputed` (code and judge disagree), `judge_error` (code passed, judge produced no verdict: unconfirmed, reported apart from `fail` and left out of the Wilson numerator and denominator unless `judge_errors` is `fail`) |
 | `disagreement` | enum or null | `code_pass_judge_fail` or `code_fail_judge_pass` when `status` is `disputed` |
 | `code_passed` | bool | all code assertions passed and the agent did not raise |
 | `error` | string or null | exception raised by the agent, if any (the trial stops there) |

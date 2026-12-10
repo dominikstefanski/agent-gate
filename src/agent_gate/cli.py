@@ -1,8 +1,9 @@
 """Command-line interface.
 
 Exit codes: 0 gate passed (or validation clean), 1 gate failed, 2 bad input (invalid
-scenarios, bad flags, an agent that cannot be built). CI can therefore tell "the agent
-regressed" apart from "the eval itself is broken".
+scenarios, bad flags, an agent that cannot be built) or a gate that could not decide
+because a required judge verdict is missing (``--judge-errors error``, the default). CI
+can therefore tell "the agent regressed" apart from "the eval itself is broken".
 """
 
 from __future__ import annotations
@@ -99,6 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
         default="fail",
         help="how a code/judge disagreement counts (default: as a failure)",
     )
+    r.add_argument(
+        "--judge-errors",
+        choices=["fail", "error", "ignore"],
+        default="error",
+        help="trials whose judge produced no verdict: exit 2 (default), count as failures,"
+        " or drop them from the statistics",
+    )
     r.add_argument("--concurrency", type=int, default=1, help="trials to run in parallel")
     r.add_argument("--out", type=Path, help="write results.json, report.html and junit.xml here")
     r.add_argument("--quiet", action="store_true", help="only print the gate summary")
@@ -153,8 +161,10 @@ def _print_run(run: RunResult, quiet: bool) -> None:
         for s in run.gate.scenarios:
             mark = "PASS" if s.gate_passed else "FAIL"
             extra = f"  disputed {s.disputed}" if s.disputed else ""
+            if s.judge_errors:
+                extra += f"  judge errors {s.judge_errors}"
             print(
-                f"{mark}  {s.scenario_id.ljust(width)}  {s.passes:>2}/{s.trials:<2}"
+                f"{mark}  {s.scenario_id.ljust(width)}  {s.passes:>2}/{s.graded:<2}"
                 f"  [{s.interval.low:.3f}, {s.interval.high:.3f}]{extra}"
             )
             if s.gate_passed:
@@ -167,7 +177,7 @@ def _print_run(run: RunResult, quiet: bool) -> None:
                 print(f"      trial {first_bad.trial}: judge: {first_bad.verdict.reason}")
     g = run.gate
     print(
-        f"\nsuite: {g.suite_passes}/{g.suite_trials} trials passed,"
+        f"\nsuite: {g.suite_passes}/{g.suite_graded} trials passed,"
         f" {run.gate_config.confidence:.0%} Wilson interval"
         f" [{g.suite_interval.low:.3f}, {g.suite_interval.high:.3f}]"
     )
@@ -181,7 +191,8 @@ def _print_run(run: RunResult, quiet: bool) -> None:
             reason = items[0].verdict.reason if items[0].verdict else ""
             total = len(trials_by[sid])
             print(f"  {sid}: {kind} in {len(items)}/{total} trials (judge: {reason})")
-    print(f"gate: {'PASSED' if g.passed else 'FAILED'}")
+    verdict = "PASSED" if g.passed else "ERROR (no decision)" if g.incomplete else "FAILED"
+    print(f"gate: {verdict}")
     for reason in g.reasons:
         print(f"  {reason}")
 
@@ -205,6 +216,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         suite_min_lower_bound=args.suite_min_lower_bound,
         confidence=args.confidence,
         on_disagreement=args.on_disagreement,
+        judge_errors=args.judge_errors,
     )
     run = run_suite(
         scenarios,
@@ -222,6 +234,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         write_html(doc, args.out / "report.html")
         write_junit(doc, args.out / "junit.xml")
         print(f"reports written to {args.out}/ (results.json, report.html, junit.xml)")
+    if run.gate.incomplete:
+        print("error: gate could not decide: judge verdicts are missing", file=sys.stderr)
+        return EXIT_BAD_INPUT
     return EXIT_OK if run.gate.passed else EXIT_GATE_FAILED
 
 

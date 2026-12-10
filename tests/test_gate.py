@@ -84,3 +84,40 @@ def test_run_suite_flags_disagreement_and_respects_policy():
     )
     assert lenient.gate.passed
     assert lenient.gate.scenarios[0].disputed == 5
+
+
+def judge_error_outcomes():
+    return outcomes("a", 5, 0) + [Outcome("a", "judge_error", None)] * 5
+
+
+def test_judge_errors_error_mode_excludes_and_marks_incomplete():
+    r = decide(judge_error_outcomes(), GateConfig(suite_min_lower_bound=0.0))
+    s = r.scenarios[0]
+    assert (s.trials, s.graded, s.passes, s.judge_errors) == (10, 5, 5, 5)
+    assert s.pass_rate == 1.0
+    assert (r.suite_trials, r.suite_graded) == (10, 5)
+    assert r.incomplete and not r.passed
+    assert "no judge verdict" in r.reasons[0]
+
+
+def test_judge_errors_ignore_mode_gates_on_graded_trials_only():
+    cfg = GateConfig(suite_min_lower_bound=0.0, judge_errors="ignore")
+    r = decide(judge_error_outcomes(), cfg)
+    assert r.passed and not r.incomplete
+    assert r.scenarios[0].interval == decide(outcomes("a", 5, 0), cfg).scenarios[0].interval
+
+
+def test_judge_errors_fail_mode_counts_failures():
+    cfg = GateConfig(suite_min_lower_bound=0.0, judge_errors="fail")
+    r = decide(judge_error_outcomes(), cfg)
+    s = r.scenarios[0]
+    assert (s.graded, s.passes) == (10, 5)
+    assert not r.incomplete and not r.passed  # 5/10 lower bound 0.237 < 0.5
+    assert r.reasons == ["a: 5/10 passed, lower bound 0.237 < 0.5"]
+
+
+def test_scenario_with_nothing_graded_cannot_pass_under_ignore():
+    cfg = GateConfig(suite_min_lower_bound=0.0, judge_errors="ignore")
+    r = decide([Outcome("a", "judge_error", None)] * 3, cfg)
+    assert not r.passed
+    assert r.reasons == ["a: no trial was graded (3 judge error(s))"]

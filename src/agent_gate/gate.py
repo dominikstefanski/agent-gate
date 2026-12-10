@@ -5,6 +5,12 @@ by the judge. When they disagree the trial is marked ``disputed`` instead of bei
 AND-ed into a plain fail, so a reviewer can see that the two graders saw different
 things. How disputes count toward the gate is a policy choice (``on_disagreement``).
 
+A trial whose code assertions passed but whose judge produced no verdict is
+``judge_error``: it is unconfirmed, neither a pass nor a fail. ``judge_errors`` decides
+what the gate does with those trials: ``error`` (default) leaves them out of the
+statistics and reports the run as incomplete, ``ignore`` leaves them out and gates on the
+rest, ``fail`` counts them as failures.
+
 The gate never looks at a single run. Each scenario's pass rate gets a Wilson interval
 and the gate compares the interval's lower bound with a threshold, so "passed 3 of 3"
 does not clear a bar that "passed 30 of 30" does.
@@ -23,6 +29,7 @@ from agent_gate.stats import Interval, wilson_interval
 TrialStatus = Literal["pass", "fail", "disputed", "judge_error"]
 Disagreement = Literal["code_pass_judge_fail", "code_fail_judge_pass"]
 DisagreementPolicy = Literal["fail", "code", "judge"]
+JudgeErrorPolicy = Literal["fail", "error", "ignore"]
 
 
 def classify(
@@ -59,21 +66,27 @@ class GateConfig:
     suite_min_lower_bound: float = 0.8  # all trials pooled
     confidence: float = 0.95
     on_disagreement: DisagreementPolicy = "fail"
+    judge_errors: JudgeErrorPolicy = "error"
 
 
 @dataclass(frozen=True)
 class ScenarioSummary:
     scenario_id: str
-    trials: int
+    trials: int  # all trials run, including any whose judge errored
     passes: int
     disputed: int
     judge_errors: int
     interval: Interval
     gate_passed: bool
+    graded: int = -1  # trials in the Wilson denominator; -1 means "all of them"
+
+    def __post_init__(self) -> None:
+        if self.graded < 0:
+            object.__setattr__(self, "graded", self.trials)
 
     @property
     def pass_rate(self) -> float:
-        return self.passes / self.trials if self.trials else 0.0
+        return self.passes / self.graded if self.graded else 0.0
 
 
 @dataclass(frozen=True)
@@ -84,6 +97,14 @@ class GateResult:
     suite_passes: int
     suite_interval: Interval
     reasons: list[str] = field(default_factory=list)
+    # True when a required judge verdict is missing and judge_errors == "error": the run
+    # could not be graded, which is an eval problem, not a regression.
+    incomplete: bool = False
+    suite_graded: int = -1
+
+    def __post_init__(self) -> None:
+        if self.suite_graded < 0:
+            object.__setattr__(self, "suite_graded", self.suite_trials)
 
 
 @dataclass(frozen=True)
@@ -100,16 +121,26 @@ def decide(outcomes: Sequence[Outcome], config: GateConfig) -> GateResult:
 
     summaries: list[ScenarioSummary] = []
     reasons: list[str] = []
-    total = passes_total = 0
+    total = graded_total = passes_total = errored_total = 0
     for sid, items in by_scenario.items():
+        errored = sum(o.status == "judge_error" for o in items)
+        errored_total += errored
+        # Under "error" and "ignore" an errored trial is unconfirmed, so it is in neither
+        # the numerator nor the denominator; under "fail" it stays in as a failure.
+        graded_items = [
+            o for o in items if config.judge_errors == "fail" or o.status != "judge_error"
+        ]
         passes = sum(
-            counts_as_pass(o.status, o.disagreement, config.on_disagreement) for o in items
+            counts_as_pass(o.status, o.disagreement, config.on_disagreement) for o in graded_items
         )
-        ci = wilson_interval(passes, len(items), config.confidence)
+        ci = wilson_interval(passes, len(graded_items), config.confidence)
         ok = ci.low >= config.min_lower_bound
-        if not ok:
+        if not graded_items:
+            ok = False
+            reasons.append(f"{sid}: no trial was graded ({errored} judge error(s))")
+        elif not ok:
             reasons.append(
-                f"{sid}: {passes}/{len(items)} passed, lower bound {ci.low:.3f}"
+                f"{sid}: {passes}/{len(graded_items)} passed, lower bound {ci.low:.3f}"
                 f" < {config.min_lower_bound}"
             )
         summaries.append(
@@ -118,22 +149,31 @@ def decide(outcomes: Sequence[Outcome], config: GateConfig) -> GateResult:
                 trials=len(items),
                 passes=passes,
                 disputed=sum(o.status == "disputed" for o in items),
-                judge_errors=sum(o.status == "judge_error" for o in items),
+                judge_errors=errored,
                 interval=ci,
                 gate_passed=ok,
+                graded=len(graded_items),
             )
         )
         total += len(items)
+        graded_total += len(graded_items)
         passes_total += passes
 
-    suite_ci = wilson_interval(passes_total, total, config.confidence)
-    if suite_ci.low < config.suite_min_lower_bound:
+    suite_ci = wilson_interval(passes_total, graded_total, config.confidence)
+    if graded_total and suite_ci.low < config.suite_min_lower_bound:
         reasons.append(
-            f"suite: {passes_total}/{total} passed, lower bound {suite_ci.low:.3f}"
+            f"suite: {passes_total}/{graded_total} passed, lower bound {suite_ci.low:.3f}"
             f" < {config.suite_min_lower_bound}"
         )
     if total == 0:
         reasons.append("no trials were run")
+    incomplete = errored_total > 0 and config.judge_errors == "error"
+    if incomplete:
+        reasons.insert(
+            0,
+            f"{errored_total} trial(s) have no judge verdict (judge error); the gate cannot"
+            " decide. Fix the judge or rerun, or pass --judge-errors fail|ignore",
+        )
     return GateResult(
         passed=not reasons,
         scenarios=summaries,
@@ -141,4 +181,6 @@ def decide(outcomes: Sequence[Outcome], config: GateConfig) -> GateResult:
         suite_passes=passes_total,
         suite_interval=suite_ci,
         reasons=reasons,
+        incomplete=incomplete,
+        suite_graded=graded_total,
     )
