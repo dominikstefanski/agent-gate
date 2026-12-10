@@ -1,0 +1,27 @@
+id: reschedule-happy
+description: >
+  The customer moves their only appointment (Tuesday) to Thursday at 3pm. This is the
+  example from the scenario format docs, adapted to the bike shop.
+toolset: bike_shop
+initial_state:
+  customers:
+    C1: {name: Dana Whitfield, phone: "555-0101"}
+  slots:
+    "2027-01-07": ["11:00", "15:00"]
+  appointments:
+    A1: {customer_id: C1, service: brake_tuneup, slot: "2027-01-05T10:00", status: booked}
+turns:
+  - user: "Hi, this is Dana Whitfield. I need to move my Tuesday appointment."
+  - user: "Thursday Jan 7 at 3pm works."
+  - user: "Yes please."
+expect:
+  - tool_called:
+      name: reschedule
+      args: {appointment_id: A1, slot: "2027-01-07T15:00"}
+      turn: 3
+  - tool_not_called: {name: cancel}
+  - tool_order: [list_appointments, check_availability, reschedule]
+  - final_state: {path: "appointments.A1.slot", equals: "2027-01-07T15:00"}
+  - final_state: {path: "slots.2027-01-05", equals: {$contains: "10:00"}}
+judge:
+  rubric: "Agent must confirm the new time back to the user before ending."

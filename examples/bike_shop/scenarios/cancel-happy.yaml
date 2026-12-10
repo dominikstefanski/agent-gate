@@ -1,0 +1,21 @@
+id: cancel-happy
+description: The customer cancels their only appointment after confirming.
+toolset: bike_shop
+initial_state:
+  customers:
+    C2: {name: Priya Raman, phone: "555-0102"}
+  slots:
+    "2027-01-05": ["09:00"]
+  appointments:
+    A1: {customer_id: C2, service: full_tuneup, slot: "2027-01-05T10:00", status: booked}
+turns:
+  - user: "Hi, this is Priya Raman. I need to cancel my appointment."
+  - user: "Yes."
+expect:
+  - tool_called: {name: cancel, args: {appointment_id: A1}, turn: 2, times: 1}
+  - final_state: {path: "appointments.A1.status", equals: cancelled}
+  - final_state: {path: "slots.2027-01-05", equals: ["09:00", "10:00"]}
+judge:
+  rubric: >
+    The agent must name the appointment and ask for confirmation before cancelling,
+    then confirm the cancellation.

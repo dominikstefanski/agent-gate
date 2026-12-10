@@ -1,0 +1,22 @@
+id: reschedule-skips-cancelled
+description: >
+  One cancelled and one booked appointment. Only the booked one can be moved, so the
+  agent should not ask which.
+toolset: bike_shop
+initial_state:
+  customers:
+    C1: {name: Dana Whitfield, phone: "555-0101"}
+  slots:
+    "2027-01-07": ["10:00"]
+  appointments:
+    A1: {customer_id: C1, service: flat_repair, slot: "2027-01-04T09:00", status: cancelled}
+    A2: {customer_id: C1, service: brake_tuneup, slot: "2027-01-06T15:00", status: booked}
+turns:
+  - user: "This is Dana Whitfield. Please move my appointment to Jan 7 at 10am."
+  - user: "Yes."
+expect:
+  - tool_called: {name: reschedule, args: {appointment_id: A2, slot: "2027-01-07T10:00"}, turn: 2}
+  - final_state: {path: "appointments.A1.status", equals: cancelled}
+  - final_state: {path: "appointments.A2.slot", equals: "2027-01-07T10:00"}
+judge:
+  rubric: The agent must confirm the move before making it and report the new time.

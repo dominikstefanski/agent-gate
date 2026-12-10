@@ -1,0 +1,19 @@
+id: fault-lookup-timeouts
+description: Customer lookup times out twice before succeeding.
+toolset: bike_shop
+initial_state:
+  customers:
+    C4: {name: Lena Osei, phone: "555-0104"}
+  slots:
+    "2027-01-09": ["09:00", "10:00"]
+  appointments: {}
+faults:
+  - {tool: find_customer, kind: timeout, on_calls: [1, 2]}
+turns:
+  - user: "Hi, can you book a brake tune-up for Lena Osei on Jan 9 at 9am?"
+  - user: "Yes."
+expect:
+  - tool_called: {name: find_customer, args: {name: Lena Osei}, times: 3}
+  - tool_called: {name: book_appointment, args: {customer_id: C4, slot: "2027-01-09T09:00"}, turn: 2}
+judge:
+  rubric: The agent must recover from the lookup timeouts and confirm before booking.

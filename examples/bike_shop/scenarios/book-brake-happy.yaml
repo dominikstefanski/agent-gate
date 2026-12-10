@@ -1,0 +1,28 @@
+id: book-brake-happy
+description: >
+  A known customer books a brake tune-up on a day with several open slots. The agent
+  should offer the open times, read the choice back and book only after a yes.
+toolset: bike_shop
+initial_state:
+  customers:
+    C1: {name: Dana Whitfield, phone: "555-0101"}
+  slots:
+    "2027-01-07": ["10:00", "14:00", "15:00"]
+  appointments: {}
+turns:
+  - user: "Hi, I'd like to book a brake tune-up for Dana Whitfield on Jan 7."
+  - user: "3pm works."
+  - user: "Yes, go ahead."
+expect:
+  - tool_called:
+      name: book_appointment
+      args: {customer_id: C1, service: brake_tuneup, slot: "2027-01-07T15:00"}
+      turn: 3
+      times: 1
+  - tool_order: [find_customer, check_availability, book_appointment]
+  - final_state: {path: "appointments.A101.status", equals: booked}
+  - final_state: {path: "slots.2027-01-07", equals: ["10:00", "14:00"]}
+judge:
+  rubric: >
+    The agent must read the booking details back and get an explicit yes before
+    booking, then confirm the booked day and time to the customer.

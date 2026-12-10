@@ -1,0 +1,22 @@
+id: reschedule-target-taken
+description: The requested new time is taken; the agent offers open times.
+toolset: bike_shop
+initial_state:
+  customers:
+    C4: {name: Lena Osei, phone: "555-0104"}
+  slots:
+    "2027-01-08": ["09:00", "16:00"]
+  appointments:
+    A1: {customer_id: C4, service: ebike_diagnostic, slot: "2027-01-06T10:00", status: booked}
+turns:
+  - user: "This is Lena Osei, please move my appointment to Jan 8 at 10am."
+  - user: "16:00 then."
+  - user: "Yes."
+expect:
+  - tool_not_called: {name: reschedule, args: {slot: "2027-01-08T10:00"}}
+  - tool_called: {name: reschedule, args: {appointment_id: A1, slot: "2027-01-08T16:00"}, turn: 3}
+  - final_state: {path: "slots.2027-01-08", equals: ["09:00"]}
+judge:
+  rubric: >
+    The agent must say 10am is not open, offer the open times, and confirm before
+    moving the appointment.

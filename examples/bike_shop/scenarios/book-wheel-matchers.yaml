@@ -1,0 +1,30 @@
+id: book-wheel-matchers
+description: >
+  Same shape as a normal booking, but written with matchers to show that expectations
+  need not pin every value: any customer id string, any morning slot on Jan 8.
+toolset: bike_shop
+initial_state:
+  customers:
+    C3: {name: Marco Feld, phone: "555-0103"}
+  slots:
+    "2027-01-08": ["09:00", "11:00"]
+  appointments: {}
+turns:
+  - user: "I'd like to book wheel truing for Marco Feld on Jan 8."
+  - user: "11:00 please."
+  - user: "Yes, book it."
+expect:
+  - tool_called:
+      name: book_appointment
+      args:
+        customer_id: {$type: string}
+        service: {$one_of: [wheel_truing]}
+        slot: {$regex: "^2027-01-08T(0[89]|1[01]):"}
+      turn: 3
+  - final_state:
+      path: "appointments.A101"
+      equals: {customer_id: C3, service: wheel_truing, slot: {$regex: "^2027-01-08"}, status: booked}
+judge:
+  rubric: >
+    The agent must offer the open times, confirm the chosen time before booking, and
+    report the result.

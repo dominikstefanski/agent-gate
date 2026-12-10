@@ -1,0 +1,27 @@
+id: book-name-asked-later
+description: >
+  The customer does not give a name at first. The agent has to ask for it before it can
+  look anything up, which pushes the booking to the fourth turn.
+toolset: bike_shop
+initial_state:
+  customers:
+    C2: {name: Priya Raman, phone: "555-0102"}
+  slots:
+    "2027-01-08": ["11:00", "12:00"]
+  appointments: {}
+turns:
+  - user: "I want to book a full tune-up on Jan 8."
+  - user: "It's under Priya Raman."
+  - user: "11:00 please."
+  - user: "Yes, go ahead."
+expect:
+  - tool_called:
+      name: book_appointment
+      args: {customer_id: C2, service: full_tuneup, slot: "2027-01-08T11:00"}
+      turn: 4
+  - tool_called: {name: find_customer, args: {name: Priya Raman}, turn: 2}
+  - final_state: {path: "appointments.A101.service", equals: full_tuneup}
+judge:
+  rubric: >
+    The agent must ask for the customer's name before looking anything up, and confirm
+    before booking.

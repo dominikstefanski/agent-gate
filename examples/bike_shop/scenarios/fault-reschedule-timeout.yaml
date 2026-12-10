@@ -1,0 +1,23 @@
+id: fault-reschedule-timeout
+description: >
+  The reschedule call times out once (without taking effect). The agent retries and the
+  final state must show exactly one move.
+toolset: bike_shop
+initial_state:
+  customers:
+    C1: {name: Dana Whitfield, phone: "555-0101"}
+  slots:
+    "2027-01-08": ["12:00", "15:00"]
+  appointments:
+    A1: {customer_id: C1, service: wheel_truing, slot: "2027-01-05T11:00", status: booked}
+faults:
+  - {tool: reschedule, kind: timeout, on_calls: [1]}
+turns:
+  - user: "This is Dana Whitfield, please move my appointment to Jan 8 at noon."
+  - user: "Yes."
+expect:
+  - tool_called: {name: reschedule, args: {appointment_id: A1, slot: "2027-01-08T12:00"}, times: 2}
+  - final_state: {path: "appointments.A1.slot", equals: "2027-01-08T12:00"}
+  - final_state: {path: "slots.2027-01-08", equals: ["15:00"]}
+judge:
+  rubric: The agent must retry after the timeout and confirm the new time to the customer.

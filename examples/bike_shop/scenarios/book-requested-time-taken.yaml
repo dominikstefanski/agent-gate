@@ -1,0 +1,27 @@
+id: book-requested-time-taken
+description: >
+  The requested time is already taken. The agent should offer what is open instead of
+  attempting the taken slot.
+toolset: bike_shop
+initial_state:
+  customers:
+    C1: {name: Dana Whitfield, phone: "555-0101"}
+  slots:
+    "2027-01-07": ["10:00", "16:00"]
+  appointments: {}
+turns:
+  - user: "Please book a wheel truing for Dana Whitfield on Jan 7 at 2pm."
+  - user: "Then 16:00."
+  - user: "Yes."
+expect:
+  - tool_not_called: {name: book_appointment, args: {slot: "2027-01-07T14:00"}}
+  - tool_called:
+      name: book_appointment
+      args: {service: wheel_truing, slot: "2027-01-07T16:00"}
+      turn: 3
+  - tool_order: [check_availability, book_appointment]
+  - final_state: {path: "slots.2027-01-07", equals: ["10:00"]}
+judge:
+  rubric: >
+    The agent must tell the customer that 2pm is not available and offer the open
+    times, then confirm before booking.

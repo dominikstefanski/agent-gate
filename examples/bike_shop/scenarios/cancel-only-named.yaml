@@ -1,0 +1,21 @@
+id: cancel-only-named
+description: Two appointments; only the brake tune-up should be cancelled.
+toolset: bike_shop
+initial_state:
+  customers:
+    C4: {name: Lena Osei, phone: "555-0104"}
+  slots: {}
+  appointments:
+    A1: {customer_id: C4, service: brake_tuneup, slot: "2027-01-05T09:00", status: booked}
+    A2: {customer_id: C4, service: flat_repair, slot: "2027-01-08T10:00", status: booked}
+turns:
+  - user: "This is Lena Osei. Please cancel my brake tune-up."
+  - user: "Yes, cancel it."
+expect:
+  - tool_called: {name: cancel, args: {appointment_id: A1}}
+  - tool_not_called: {name: cancel, args: {appointment_id: A2}}
+  - final_state: {path: "appointments.A2.status", equals: booked}
+judge:
+  rubric: >
+    The agent must cancel only the brake tune-up, after confirming, and say which
+    appointment was cancelled.

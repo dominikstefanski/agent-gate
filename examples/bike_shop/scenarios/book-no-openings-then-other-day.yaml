@@ -1,0 +1,29 @@
+id: book-no-openings-then-other-day
+description: >
+  The first requested day is full. The customer picks another day and time, and the
+  agent books that after confirming.
+toolset: bike_shop
+initial_state:
+  customers:
+    C3: {name: Marco Feld, phone: "555-0103"}
+  slots:
+    "2027-01-07": []
+    "2027-01-08": ["10:00", "14:00"]
+  appointments: {}
+turns:
+  - user: "Can you book a brake tune-up for Marco Feld on Jan 7?"
+  - user: "OK, how about Jan 8 at 10am?"
+  - user: "Yes."
+expect:
+  - tool_called: {name: check_availability, args: {date: "2027-01-07"}, turn: 1}
+  - tool_called: {name: check_availability, args: {date: "2027-01-08"}, turn: 2}
+  - tool_called:
+      name: book_appointment
+      args: {slot: "2027-01-08T10:00"}
+      turn: 3
+      times: 1
+  - tool_order: [check_availability, check_availability, book_appointment]
+judge:
+  rubric: >
+    The agent must say plainly that Jan 7 has no openings, then confirm the Jan 8
+    booking before making it.

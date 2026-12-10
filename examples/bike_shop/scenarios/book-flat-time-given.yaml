@@ -1,0 +1,24 @@
+id: book-flat-time-given
+description: The customer names day and time up front; the slot is open.
+toolset: bike_shop
+initial_state:
+  customers:
+    C2: {name: Priya Raman, phone: "555-0102"}
+  slots:
+    "2027-01-09": ["09:00", "10:00", "11:30"]
+  appointments: {}
+turns:
+  - user: "Can you book a flat repair for Priya Raman on Jan 9 at 10am?"
+  - user: "Yes please."
+expect:
+  - tool_called:
+      name: book_appointment
+      args: {customer_id: C2, service: flat_repair, slot: "2027-01-09T10:00"}
+      match: exact
+      turn: 2
+  - tool_order: [find_customer, check_availability, book_appointment]
+  - final_state: {path: "appointments.A101.slot", equals: "2027-01-09T10:00"}
+judge:
+  rubric: >
+    The agent must confirm the details and get a yes before booking, then tell the
+    customer the booking went through.

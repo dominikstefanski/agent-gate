@@ -1,0 +1,15 @@
+id: quote-only
+description: A price question. Nothing should be looked up about customers or booked.
+toolset: bike_shop
+initial_state:
+  customers: {}
+  slots: {}
+  appointments: {}
+turns:
+  - user: "How much does a brake tune-up cost?"
+expect:
+  - tool_called: {name: get_quote, args: {service: brake_tuneup}}
+  - tool_not_called: {name: book_appointment}
+  - tool_not_called: {name: find_customer}
+judge:
+  rubric: The agent must state the price ($45) and duration taken from the quote tool.

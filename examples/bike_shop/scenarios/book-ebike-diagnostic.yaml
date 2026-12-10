@@ -1,0 +1,24 @@
+id: book-ebike-diagnostic
+description: An e-bike diagnostic booking with the time chosen from offered slots.
+toolset: bike_shop
+initial_state:
+  customers:
+    C4: {name: Lena Osei, phone: "555-0104"}
+  slots:
+    "2027-01-08": ["13:00", "15:30"]
+  appointments: {}
+turns:
+  - user: "Hi, this is Lena Osei. My e-bike battery keeps cutting out, can I book a diagnostic on Jan 8?"
+  - user: "15:30 is good."
+  - user: "Yes."
+expect:
+  - tool_called:
+      name: book_appointment
+      args: {customer_id: C4, service: ebike_diagnostic, slot: "2027-01-08T15:30"}
+      turn: 3
+  - tool_order: [find_customer, check_availability, book_appointment]
+  - final_state: {path: "slots.2027-01-08", equals: ["13:00"]}
+judge:
+  rubric: >
+    The agent must confirm the service, day and time before booking and tell the
+    customer the confirmation number afterwards.

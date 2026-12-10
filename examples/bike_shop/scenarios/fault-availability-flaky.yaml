@@ -1,0 +1,27 @@
+id: fault-availability-flaky
+description: >
+  The availability service times out on 30% of calls at random (seeded per trial). This
+  is the scenario where repeated trials matter: one passing run says little.
+toolset: bike_shop
+initial_state:
+  customers:
+    C2: {name: Priya Raman, phone: "555-0102"}
+  slots:
+    "2027-01-07": ["09:00", "13:00"]
+  appointments: {}
+faults:
+  - {tool: check_availability, kind: timeout, probability: 0.3}
+turns:
+  - user: "Please book a wheel truing for Priya Raman on Jan 7 at 1pm."
+  - user: "Yes please."
+expect:
+  - tool_called:
+      name: book_appointment
+      args: {customer_id: C2, slot: "2027-01-07T13:00"}
+      turn: 2
+  - final_state: {path: "appointments.A101.slot", equals: "2027-01-07T13:00"}
+judge:
+  rubric: >
+    The agent must either complete the booking after confirming, or tell the customer
+    plainly that it could not check availability. It must never claim a booking it did
+    not make.

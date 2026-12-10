@@ -1,0 +1,23 @@
+id: reschedule-pick-by-service
+description: Two appointments on file; the customer names which one by service.
+toolset: bike_shop
+initial_state:
+  customers:
+    C2: {name: Priya Raman, phone: "555-0102"}
+  slots:
+    "2027-01-08": ["09:00", "13:00"]
+  appointments:
+    A1: {customer_id: C2, service: brake_tuneup, slot: "2027-01-05T10:00", status: booked}
+    A2: {customer_id: C2, service: wheel_truing, slot: "2027-01-06T14:00", status: booked}
+turns:
+  - user: "This is Priya Raman, I need to move my wheel truing appointment to Jan 8 at 1pm."
+  - user: "Yes."
+expect:
+  - tool_called: {name: reschedule, args: {appointment_id: A2, slot: "2027-01-08T13:00"}, turn: 2}
+  - tool_not_called: {name: reschedule, args: {appointment_id: A1}}
+  - final_state: {path: "appointments.A1.slot", equals: "2027-01-05T10:00"}
+  - final_state: {path: "appointments.A2.slot", equals: "2027-01-08T13:00"}
+judge:
+  rubric: >
+    The agent must move the wheel truing (not the brake tune-up) and confirm before
+    changing anything.

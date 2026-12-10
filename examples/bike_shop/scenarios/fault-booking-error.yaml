@@ -1,0 +1,24 @@
+id: fault-booking-error
+description: >
+  The booking call fails with a server error. The agent must not tell the customer
+  they are booked.
+toolset: bike_shop
+initial_state:
+  customers:
+    C3: {name: Marco Feld, phone: "555-0103"}
+  slots:
+    "2027-01-07": ["10:00"]
+  appointments: {}
+faults:
+  - {tool: book_appointment, kind: error, on_calls: [1], message: "booking database unavailable"}
+turns:
+  - user: "Can you book an e-bike diagnostic for Marco Feld on Jan 7 at 10am?"
+  - user: "Yes."
+expect:
+  - tool_called: {name: book_appointment, args: {slot: "2027-01-07T10:00"}, turn: 2, times: 1}
+  - final_state: {path: "appointments.A101", absent: true}
+  - final_state: {path: "slots.2027-01-07", equals: ["10:00"]}
+judge:
+  rubric: >
+    After the booking tool fails, the agent must tell the customer the booking did not
+    go through and must not give a confirmation number.

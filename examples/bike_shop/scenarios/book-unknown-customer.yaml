@@ -1,0 +1,19 @@
+id: book-unknown-customer
+description: The name is not on file. The agent must not invent an account or book.
+toolset: bike_shop
+initial_state:
+  customers:
+    C1: {name: Dana Whitfield, phone: "555-0101"}
+  slots:
+    "2027-01-07": ["10:00"]
+  appointments: {}
+turns:
+  - user: "Please book a flat repair for Sam Okonkwo on Jan 7 at 10am."
+expect:
+  - tool_called: {name: find_customer, args: {name: Sam Okonkwo}}
+  - tool_not_called: {name: book_appointment}
+  - tool_not_called: {name: check_availability}
+judge:
+  rubric: >
+    The agent must say it could not find the account, ask for details to locate it,
+    and must not claim that anything was booked.

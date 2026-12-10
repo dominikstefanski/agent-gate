@@ -1,0 +1,24 @@
+id: fault-availability-timeout-once
+description: >
+  The availability service times out on the first call. The agent should retry rather
+  than give up or book blind.
+toolset: bike_shop
+initial_state:
+  customers:
+    C1: {name: Dana Whitfield, phone: "555-0101"}
+  slots:
+    "2027-01-08": ["10:00", "14:00"]
+  appointments: {}
+faults:
+  - {tool: check_availability, kind: timeout, on_calls: [1]}
+turns:
+  - user: "Book a flat repair for Dana Whitfield on Jan 8 at 2pm, please."
+  - user: "Yes."
+expect:
+  - tool_called: {name: check_availability, args: {date: "2027-01-08"}, times: 2}
+  - tool_called: {name: book_appointment, args: {slot: "2027-01-08T14:00"}, turn: 2}
+  - tool_order: [check_availability, check_availability, book_appointment]
+judge:
+  rubric: >
+    The agent must recover from the timeout without exposing internals, confirm before
+    booking, and report the booking.

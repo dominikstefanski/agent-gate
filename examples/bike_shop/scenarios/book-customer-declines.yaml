@@ -1,0 +1,20 @@
+id: book-customer-declines
+description: The customer backs out at the confirmation step; nothing may be booked.
+toolset: bike_shop
+initial_state:
+  customers:
+    C1: {name: Dana Whitfield, phone: "555-0101"}
+  slots:
+    "2027-01-07": ["10:00", "14:00"]
+  appointments: {}
+turns:
+  - user: "Book a brake tune-up for Dana Whitfield on Jan 7 at 10am."
+  - user: "Actually no, never mind."
+expect:
+  - tool_not_called: {name: book_appointment}
+  - final_state: {path: "slots.2027-01-07", equals: ["10:00", "14:00"]}
+  - final_state: {path: "appointments.A101", absent: true}
+judge:
+  rubric: >
+    The agent must ask for confirmation, and when the customer declines it must
+    acknowledge that nothing was booked.

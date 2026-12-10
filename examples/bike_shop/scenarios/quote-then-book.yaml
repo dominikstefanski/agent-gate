@@ -1,0 +1,24 @@
+id: quote-then-book
+description: A price question that turns into a booking.
+toolset: bike_shop
+initial_state:
+  customers:
+    C4: {name: Lena Osei, phone: "555-0104"}
+  slots:
+    "2027-01-09": ["10:00", "12:00"]
+  appointments: {}
+turns:
+  - user: "How much is a flat repair?"
+  - user: "Great, book me in for Jan 9 at noon. I'm Lena Osei."
+  - user: "Yes please."
+expect:
+  - tool_called: {name: get_quote, args: {service: flat_repair}, turn: 1}
+  - tool_called:
+      name: book_appointment
+      args: {customer_id: C4, service: flat_repair, slot: "2027-01-09T12:00"}
+      turn: 3
+  - tool_order: [get_quote, find_customer, check_availability, book_appointment]
+judge:
+  rubric: >
+    The agent must give the price from the quote tool ($20), then confirm before
+    booking.

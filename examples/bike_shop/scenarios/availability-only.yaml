@@ -1,0 +1,15 @@
+id: availability-only
+description: The customer only asks what is open; the agent must not book.
+toolset: bike_shop
+initial_state:
+  customers: {}
+  slots:
+    "2027-01-07": ["10:00", "14:00"]
+  appointments: {}
+turns:
+  - user: "Do you have anything on Jan 7 for a brake tune-up?"
+expect:
+  - tool_called: {name: check_availability, args: {date: "2027-01-07", service: brake_tuneup}}
+  - tool_not_called: {name: book_appointment}
+judge:
+  rubric: The agent must list the open times from the tool result and not book anything.

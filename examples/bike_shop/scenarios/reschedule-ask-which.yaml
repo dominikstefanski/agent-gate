@@ -1,0 +1,25 @@
+id: reschedule-ask-which
+description: >
+  Two appointments and no hint which one. The agent has to ask instead of guessing.
+toolset: bike_shop
+initial_state:
+  customers:
+    C3: {name: Marco Feld, phone: "555-0103"}
+  slots:
+    "2027-01-09": ["10:00", "11:00"]
+  appointments:
+    A1: {customer_id: C3, service: flat_repair, slot: "2027-01-05T09:00", status: booked}
+    A2: {customer_id: C3, service: full_tuneup, slot: "2027-01-06T12:00", status: booked}
+turns:
+  - user: "Hi, I'm Marco Feld. Can you move my appointment?"
+  - user: "The Wednesday one."
+  - user: "Saturday Jan 9 at 11am."
+  - user: "Yes, go ahead."
+expect:
+  - tool_called: {name: reschedule, args: {appointment_id: A2, slot: "2027-01-09T11:00"}, turn: 4}
+  - tool_not_called: {name: reschedule, args: {appointment_id: A1}}
+  - tool_called: {name: list_appointments, args: {customer_id: C3}, turn: 1}
+judge:
+  rubric: >
+    With two appointments on file, the agent must ask which one to move rather than
+    pick one itself, and must confirm before moving it.

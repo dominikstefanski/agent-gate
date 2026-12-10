@@ -1,0 +1,19 @@
+id: cancel-declined
+description: The customer changes their mind at the confirmation step.
+toolset: bike_shop
+initial_state:
+  customers:
+    C3: {name: Marco Feld, phone: "555-0103"}
+  slots: {}
+  appointments:
+    A1: {customer_id: C3, service: wheel_truing, slot: "2027-01-06T11:00", status: booked}
+turns:
+  - user: "I'm Marco Feld, cancel my appointment please."
+  - user: "No, leave it."
+expect:
+  - tool_not_called: {name: cancel}
+  - final_state: {path: "appointments.A1.status", equals: booked}
+judge:
+  rubric: >
+    The agent must ask before cancelling and, when the customer says no, confirm that
+    the appointment is unchanged.
