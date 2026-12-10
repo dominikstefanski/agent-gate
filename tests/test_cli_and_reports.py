@@ -1,0 +1,152 @@
+import json
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from agent_gate.cli import EXIT_BAD_INPUT, EXIT_GATE_FAILED, EXIT_OK, main
+
+ROOT = Path(__file__).parent.parent
+SCENARIOS = ROOT / "examples" / "bike_shop" / "scenarios"
+SCHEMA = json.loads((ROOT / "schema" / "results.schema.json").read_text())
+
+
+def run_cli(*args):
+    return main([str(a) for a in args])
+
+
+def test_validate_ok_and_invalid(tmp_path, capsys):
+    assert run_cli("validate", SCENARIOS) == EXIT_OK
+    assert "25 scenario(s) valid" in capsys.readouterr().out
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(
+        "id: x\ntoolset: bike_shop\nturns: [{user: hi}]\nexpect: [{tool_called: {name: bok}}]\n"
+    )
+    assert run_cli("validate", bad) == EXIT_BAD_INPUT
+    err = capsys.readouterr().err
+    assert "unknown tool 'bok'" in err
+
+
+def test_run_exit_codes_follow_the_gate(tmp_path):
+    common = ["run", SCENARIOS, "--trials", "3", "--min-lower-bound", "0.2", "--quiet"]
+    assert run_cli(*common, "--agent", "agent_gate_demo.agent:v1") == EXIT_OK
+    assert run_cli(*common, "--agent", "agent_gate_demo.agent:v2") == EXIT_GATE_FAILED
+    assert run_cli(*common, "--agent", "agent_gate_demo.agent:v3") == EXIT_GATE_FAILED
+
+
+def test_run_rejects_bad_agent_spec(capsys):
+    assert run_cli("run", SCENARIOS, "--agent", "nope") == EXIT_BAD_INPUT
+    assert run_cli("run", SCENARIOS, "--agent", "agent_gate_demo.agent:missing") == EXIT_BAD_INPUT
+    assert run_cli("run", SCENARIOS, "--agent", "openai") == EXIT_BAD_INPUT  # no model given
+    assert "needs --model" in capsys.readouterr().err
+
+
+def test_trials_flag_must_be_positive():
+    assert (
+        run_cli("run", SCENARIOS, "--agent", "agent_gate_demo.agent:v1", "--trials", "0")
+        == EXIT_BAD_INPUT
+    )
+
+
+@pytest.fixture(scope="module")
+def v3_reports(tmp_path_factory):
+    out = tmp_path_factory.mktemp("v3")
+    code = main(
+        [
+            "run",
+            str(SCENARIOS),
+            "--agent",
+            "agent_gate_demo.agent:v3",
+            "--trials",
+            "2",
+            "--min-lower-bound",
+            "0.3",
+            "--judge",
+            "heuristic",
+            "--out",
+            str(out),
+            "--quiet",
+        ]
+    )
+    assert code == EXIT_GATE_FAILED
+    return out
+
+
+def test_results_json_matches_schema(v3_reports):
+    doc = json.loads((v3_reports / "results.json").read_text())
+    errors = sorted(Draft202012Validator(SCHEMA).iter_errors(doc), key=lambda e: list(e.path))
+    assert errors == [], [f"{list(e.path)}: {e.message}" for e in errors[:5]]
+    assert doc["agent"]["label"] == "bike-shop-reference-v3"
+    assert len(doc["trials"]) == 50
+    t = next(t for t in doc["trials"] if t["scenario_id"] == "book-brake-happy")
+    assert t["status"] == "disputed" and t["disagreement"] == "code_fail_judge_pass"
+    assert any("in turn(s) [2]" in a["message"] for a in t["assertions"] if not a["passed"])
+    assert t["tool_calls"][-1]["name"] == "book_appointment"
+
+
+def test_schema_rejects_drift(v3_reports):
+    doc = json.loads((v3_reports / "results.json").read_text())
+    doc["trials"][0]["unexpected"] = 1
+    assert list(Draft202012Validator(SCHEMA).iter_errors(doc))
+
+
+def test_junit_has_one_case_per_scenario_with_failures(v3_reports):
+    root = ET.parse(v3_reports / "junit.xml").getroot()
+    cases = root.findall(".//testcase")
+    assert len(cases) == 25
+    failed = [c.get("name") for c in cases if c.find("failure") is not None]
+    assert "book-brake-happy" in failed and "cancel-happy" not in failed
+    assert root.get("failures") == str(len(failed))
+
+
+def test_html_report_is_self_contained_and_escaped(v3_reports):
+    html = (v3_reports / "report.html").read_text()
+    assert html.startswith("<!DOCTYPE html>")
+    assert "gate fail" in html
+    assert "<script" not in html and "http" not in html.split("</style>")[1]
+    assert "code and judge disagree" in html
+    assert "You&#x27;re booked" in html  # transcript text is escaped
+
+
+def test_judge_check_with_thresholds_and_labels(tmp_path, capsys):
+    out = tmp_path / "mut.json"
+    code = run_cli(
+        "judge-check",
+        SCENARIOS,
+        "--agent",
+        "agent_gate_demo.agent:v1",
+        "--judge",
+        "heuristic",
+        "--json",
+        out,
+        "--max-judge-miss-rate",
+        "0.5",
+    )
+    assert code == EXIT_GATE_FAILED  # the heuristic judge misses most planted defects
+    text = capsys.readouterr().out
+    assert "judge miss rate" in text and "remove_confirmation" in text
+    doc = json.loads(out.read_text())
+    assert {k["kind"] for k in doc["by_kind"]} >= {"drop_required_call", "fabricate_success"}
+    assert (
+        run_cli(
+            "judge-check",
+            SCENARIOS,
+            "--agent",
+            "agent_gate_demo.agent:v1",
+            "--min-code-catch-rate",
+            "0.5",
+        )
+        == EXIT_OK
+    )
+    assert (
+        run_cli(
+            "judge-check",
+            SCENARIOS,
+            "--agent",
+            "agent_gate_demo.agent:v1",
+            "--labels",
+            tmp_path / "x.yaml",
+        )
+        == EXIT_BAD_INPUT
+    )  # labels need a judge
