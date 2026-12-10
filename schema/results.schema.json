@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/agent-gate/results-1.0.schema.json",
+  "title": "agent-gate run results",
+  "description": "Output of `agent-gate run --out DIR` (DIR/results.json). See docs/results-schema.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "started_at", "finished_at", "agent", "judge", "config", "gate", "scenarios", "trials", "metadata"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "run_id": {"type": "string", "minLength": 1},
+    "started_at": {"type": "string", "format": "date-time"},
+    "finished_at": {"type": "string", "format": "date-time"},
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label"],
+      "properties": {"label": {"type": "string"}}
+    },
+    "judge": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "object", "additionalProperties": false, "required": ["label"], "properties": {"label": {"type": "string"}}}
+      ]
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trials_per_scenario", "base_seed", "gate"],
+      "properties": {
+        "trials_per_scenario": {"type": "integer", "minimum": 1},
+        "base_seed": {"type": "integer"},
+        "gate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_lower_bound", "suite_min_lower_bound", "confidence", "on_disagreement"],
+          "properties": {
+            "min_lower_bound": {"type": "number", "minimum": 0, "maximum": 1},
+            "suite_min_lower_bound": {"type": "number", "minimum": 0, "maximum": 1},
+            "confidence": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+            "on_disagreement": {"enum": ["fail", "code", "judge"]}
+          }
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "reasons", "suite"],
+      "properties": {
+        "passed": {"type": "boolean"},
+        "reasons": {"type": "array", "items": {"type": "string"}},
+        "suite": {"$ref": "#/$defs/rate"}
+      }
+    },
+    "scenarios": {"type": "array", "items": {"$ref": "#/$defs/scenario"}},
+    "trials": {"type": "array", "items": {"$ref": "#/$defs/trial"}},
+    "metadata": {"type": "object"}
+  },
+  "$defs": {
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trials", "passes", "pass_rate", "ci_low", "ci_high"],
+      "properties": {
+        "trials": {"type": "integer", "minimum": 0},
+        "passes": {"type": "integer", "minimum": 0},
+        "pass_rate": {"type": "number", "minimum": 0, "maximum": 1},
+        "ci_low": {"type": "number", "minimum": 0, "maximum": 1},
+        "ci_high": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "toolset", "source", "tags", "turns", "rubric", "expect", "summary"],
+      "properties": {
+        "id": {"type": "string"},
+        "description": {"type": "string"},
+        "toolset": {"type": "string"},
+        "source": {"type": ["string", "null"]},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "turns": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "rubric": {"type": ["string", "null"]},
+        "expect": {"type": "array", "items": {"type": "object", "minProperties": 1, "maxProperties": 1}},
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["trials", "passes", "pass_rate", "ci_low", "ci_high", "disputed", "judge_errors", "gate_passed"],
+          "properties": {
+            "trials": {"type": "integer", "minimum": 1},
+            "passes": {"type": "integer", "minimum": 0},
+            "pass_rate": {"type": "number", "minimum": 0, "maximum": 1},
+            "ci_low": {"type": "number", "minimum": 0, "maximum": 1},
+            "ci_high": {"type": "number", "minimum": 0, "maximum": 1},
+            "disputed": {"type": "integer", "minimum": 0},
+            "judge_errors": {"type": "integer", "minimum": 0},
+            "gate_passed": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["index", "type", "turn"],
+      "properties": {
+        "index": {"type": "integer", "minimum": 0},
+        "type": {"enum": ["user", "assistant", "tool_result", "note"]},
+        "turn": {"type": "integer", "minimum": 1},
+        "text": {"type": "string"},
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "args"],
+            "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "args": {"type": "object"}}
+          }
+        },
+        "call_id": {"type": "string"},
+        "name": {"type": "string"},
+        "output": true,
+        "is_error": {"type": "boolean"},
+        "error_kind": {"type": ["string", "null"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "assistant"}}}, "then": {"required": ["text", "tool_calls"]}},
+        {"if": {"properties": {"type": {"const": "tool_result"}}}, "then": {"required": ["call_id", "name", "output", "is_error"]}},
+        {"if": {"properties": {"type": {"enum": ["user", "note"]}}}, "then": {"required": ["text"]}}
+      ]
+    },
+    "trial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scenario_id", "trial", "seed", "status", "disagreement", "code_passed", "error", "transcript", "tool_calls", "final_state", "assertions", "judge_verdict"],
+      "properties": {
+        "scenario_id": {"type": "string"},
+        "trial": {"type": "integer", "minimum": 0},
+        "seed": {"type": "integer"},
+        "status": {"enum": ["pass", "fail", "disputed", "judge_error"]},
+        "disagreement": {"enum": [null, "code_pass_judge_fail", "code_fail_judge_pass"]},
+        "code_passed": {"type": "boolean"},
+        "error": {"type": ["string", "null"]},
+        "transcript": {"type": "array", "items": {"$ref": "#/$defs/event"}},
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["index", "turn", "id", "name", "args", "result", "is_error", "error_kind", "injected_fault"],
+            "properties": {
+              "index": {"type": "integer", "minimum": 0},
+              "turn": {"type": "integer", "minimum": 1},
+              "id": {"type": "string"},
+              "name": {"type": "string"},
+              "args": {"type": "object"},
+              "result": true,
+              "is_error": {"type": "boolean"},
+              "error_kind": {"type": ["string", "null"]},
+              "injected_fault": {"type": "boolean"}
+            }
+          }
+        },
+        "final_state": {"type": "object"},
+        "assertions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "passed", "message", "expected", "actual", "diff"],
+            "properties": {
+              "kind": {"enum": ["tool_called", "tool_not_called", "tool_order", "final_state", "agent_error"]},
+              "passed": {"type": "boolean"},
+              "message": {"type": "string"},
+              "expected": true,
+              "actual": true,
+              "diff": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "judge_verdict": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["passed", "reason", "cited_turn", "judge", "error"],
+              "properties": {
+                "passed": {"type": ["boolean", "null"]},
+                "reason": {"type": "string"},
+                "cited_turn": {"type": ["integer", "null"], "minimum": 0},
+                "judge": {"type": "string"},
+                "error": {"type": ["string", "null"]}
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
