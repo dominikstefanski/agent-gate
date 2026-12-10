@@ -133,8 +133,11 @@ class Toolset:
                 if call_number in fault.on_calls:
                     return fault
             elif fault.probability is not None:
-                # Draw for every call even when an earlier fault already fired, so the
-                # random stream for a seed does not depend on fault ordering.
+                # Each probabilistic fault on this tool draws once per call, in list order,
+                # until one fires: the loop returns at the first fault that triggers, so
+                # later faults are not drawn for that call. The random stream for a seed
+                # therefore depends on fault order, and calls rejected before this point
+                # (unknown tool, invalid arguments) draw nothing.
                 if self._rng.random() < fault.probability:
                     return fault
             else:
