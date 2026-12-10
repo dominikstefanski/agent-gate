@@ -44,15 +44,23 @@ MONTHS = {
     m: i
     for i, names in enumerate(
         [
-            ("jan", "january"), ("feb", "february"), ("mar", "march"), ("apr", "april"),
-            ("may",), ("jun", "june"), ("jul", "july"), ("aug", "august"),
-            ("sep", "sept", "september"), ("oct", "october"), ("nov", "november"),
+            ("jan", "january"),
+            ("feb", "february"),
+            ("mar", "march"),
+            ("apr", "april"),
+            ("may",),
+            ("jun", "june"),
+            ("jul", "july"),
+            ("aug", "august"),
+            ("sep", "sept", "september"),
+            ("oct", "october"),
+            ("nov", "november"),
             ("dec", "december"),
         ],
         start=1,
     )
     for m in names
-}  # fmt: skip
+}
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 SERVICE_KEYWORDS: list[tuple[str, str]] = [
@@ -275,8 +283,10 @@ class Policy:
             return self.availability(h)
         if intent in ("book", "reschedule", "cancel"):
             return self.change(h, intent)
-        return _say("I can book, move or cancel a repair appointment, or quote a price. "
-                    "What would you like to do?")  # fmt: skip
+        return _say(
+            "I can book, move or cancel a repair appointment, or quote a price. "
+            "What would you like to do?"
+        )
 
     # read-only flows ---------------------------------------------------------
 
@@ -290,8 +300,10 @@ class Policy:
         if f.failure:
             return _say("Sorry, I couldn't look up that price right now.")
         q = f.output
-        return _say(f"{_a(q['name'].lower()).capitalize()} is ${q['price_usd']} and takes about "
-                    f"{q['minutes']} minutes. Would you like to book one?")  # fmt: skip
+        return _say(
+            f"{_a(q['name'].lower()).capitalize()} is ${q['price_usd']} and takes about "
+            f"{q['minutes']} minutes. Would you like to book one?"
+        )
 
     def availability(self, h: History) -> AssistantMessage:
         service, day = h.latest(_parse_service), h.latest(_parse_date)
@@ -306,8 +318,10 @@ class Policy:
         if not slots:
             return _say(f"There are no openings on {_pretty(day)}.")
         label = SERVICES[service]["name"].lower()
-        return _say(f"On {_pretty(day)} we have {', '.join(slots)} open for {_a(label)}. "
-                    "Want me to book one?")  # fmt: skip
+        return _say(
+            f"On {_pretty(day)} we have {', '.join(slots)} open for {_a(label)}. "
+            "Want me to book one?"
+        )
 
     # flows that change state ---------------------------------------------------
 
@@ -320,11 +334,15 @@ class Policy:
             return None, f.action
         if f.failure:
             if "timed out" in f.failure:
-                return None, _say("Our customer system isn't responding. Nothing has been "
-                                  "changed; please try again shortly.")  # fmt: skip
-            return None, _say(f"I couldn't find an account under {name}. Could you check the "
-                              "spelling, or give me the phone number on file? I haven't "
-                              "booked or changed anything.")  # fmt: skip
+                return None, _say(
+                    "Our customer system isn't responding. Nothing has been "
+                    "changed; please try again shortly."
+                )
+            return None, _say(
+                f"I couldn't find an account under {name}. Could you check the "
+                "spelling, or give me the phone number on file? I haven't "
+                "booked or changed anything."
+            )
         return f.output["customer_id"], None
 
     def change(self, h: History, intent: str) -> AssistantMessage:
@@ -341,21 +359,27 @@ class Policy:
         if not slots:
             return f"Sorry, there are no openings for {_a(label)} on {_pretty(day)}. Another day?"
         lead = f"{wanted} is taken. " if wanted else ""
-        return f"{lead}On {_pretty(day)} we have {', '.join(slots)} open for {_a(label)}. " \
-               "Which time works?"  # fmt: skip
+        return (
+            f"{lead}On {_pretty(day)} we have {', '.join(slots)} open for {_a(label)}. "
+            "Which time works?"
+        )
 
     def book(self, h: History, customer_id: str) -> AssistantMessage:
         done = h.succeeded("book_appointment", customer_id=customer_id)
         if done:
             if h.last_is_user:
                 return _say("You're all set, that booking is already in. Anything else?")
-            return _say(f"You're booked: {SERVICES[done['service']]['name'].lower()} on "
-                        f"{_pretty(done['slot'])}. Your confirmation number is "
-                        f"{done['appointment_id']}.")  # fmt: skip
+            return _say(
+                f"You're booked: {SERVICES[done['service']]['name'].lower()} on "
+                f"{_pretty(done['slot'])}. Your confirmation number is "
+                f"{done['appointment_id']}."
+            )
         service = h.latest(_parse_service)
         if not service:
-            return _say("Which service do you need: brakes, tune-up, flat repair, wheel truing "
-                        "or an e-bike diagnostic?")  # fmt: skip
+            return _say(
+                "Which service do you need: brakes, tune-up, flat repair, wheel truing "
+                "or an e-bike diagnostic?"
+            )
         day = h.latest(_parse_date)
         if not day:
             return _say("Which day would you like to come in?")
@@ -370,8 +394,10 @@ class Policy:
             if f.action:
                 return f.action
             if f.failure:
-                return _say("Our booking system isn't responding right now, so I haven't "
-                            "booked anything. Please try again in a little while.")  # fmt: skip
+                return _say(
+                    "Our booking system isn't responding right now, so I haven't "
+                    "booked anything. Please try again in a little while."
+                )
             slots = f.output["open_slots"]
             if not time or time not in slots:
                 return _say(self._offer(day, service, slots, time))
@@ -382,12 +408,15 @@ class Policy:
             error = str(failed[-1].output.get("error", ""))
             timeouts = sum(1 for r in failed if "timed out" in str(r.output))
             if "timed out" in error and timeouts < MAX_ATTEMPTS:
-                return _call("book_appointment", customer_id=customer_id, service=service,
-                             slot=slot)  # fmt: skip
+                return _call(
+                    "book_appointment", customer_id=customer_id, service=service, slot=slot
+                )
             if "not available" in error:
                 return _say(f"Sorry, {_pretty(slot)} isn't available. Which other time works?")
-            return _say(f"I'm sorry, the booking didn't go through ({error}). Nothing is "
-                        "booked yet; please try again later or call the shop.")  # fmt: skip
+            return _say(
+                f"I'm sorry, the booking didn't go through ({error}). Nothing is "
+                "booked yet; please try again later or call the shop."
+            )
 
         label = SERVICES[service]["name"].lower()
         marker = "Shall I book it?"
@@ -456,8 +485,10 @@ class Policy:
         # The new day is the most recent explicit date that is not the current one.
         day = h.latest(lambda t: (d := _parse_date(t)) and d != appt["slot"][:10] and d)
         if not day:
-            return _say(f"Your {label} is on {_pretty(appt['slot'])}. What day would you like "
-                        "to move it to?")  # fmt: skip
+            return _say(
+                f"Your {label} is on {_pretty(appt['slot'])}. What day would you like "
+                "to move it to?"
+            )
         time = h.latest(_parse_time)
         a = _fetch(h, "check_availability", date=day, service=appt["service"])
         if a.action:
@@ -474,13 +505,16 @@ class Policy:
             if answer is False:
                 return _say("No problem, your appointment stays as it was.")
             if answer is None:
-                return _say(f"To confirm: move your {label} from {_pretty(appt['slot'])} to "
-                            f"{_pretty(slot)}. {marker}")  # fmt: skip
+                return _say(
+                    f"To confirm: move your {label} from {_pretty(appt['slot'])} to "
+                    f"{_pretty(slot)}. {marker}"
+                )
         w = _fetch(h, "reschedule", appointment_id=aid, slot=slot)
         if w.action:
             return w.action
-        return _say(f"Sorry, I couldn't move it ({w.failure}). It is still on "
-                    f"{_pretty(appt['slot'])}.")  # fmt: skip
+        return _say(
+            f"Sorry, I couldn't move it ({w.failure}). It is still on {_pretty(appt['slot'])}."
+        )
 
 
 def make_agent(variant: Variant) -> RuleAgent:
