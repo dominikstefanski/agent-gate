@@ -5,8 +5,18 @@
 the test suite validates real output against it, so this page and the schema describe
 what the code actually writes.
 
-A consumer should check `schema_version` first. Additive changes (new optional fields)
-keep the major version; renamed or removed fields bump it.
+A consumer should check `schema_version` first (the major version is the part before the
+dot). Additive changes (new optional fields) keep the major version; renamed or removed
+fields, or a changed meaning, bump it.
+
+**Unknown fields.** Within 1.x a new optional field can appear on any object, so a
+consumer must ignore fields it does not know, and treat a documented field that is absent
+(written by an older version) as described in its row. The published schema follows the
+same rule: no object in it sets `additionalProperties: false`, so a file with extra
+fields still validates. What stays strict is the shape of the fields that are listed:
+types, enums, required fields and the `expect` entries (exactly one key each). The test
+suite checks agent-gate's own output against a strict copy of the schema (every object
+closed), so every field the code writes is listed in the schema and on this page.
 
 ## Top level
 
@@ -14,7 +24,7 @@ keep the major version; renamed or removed fields bump it.
 |---|---|---|
 | `schema_version` | `"1.0"` | format version |
 | `run_id` | string | 12 hex chars, unique per run |
-| `started_at`, `finished_at` | string | ISO 8601 UTC timestamps, second precision |
+| `started_at`, `finished_at` | string | ISO 8601 UTC timestamps, second precision, read from the wall clock (nothing is pinned). A short run, such as one demo run of the offline reference agent, starts and finishes within the same second, and runs started back to back can share a `started_at`; use `run_id`, not the timestamp, to tell runs apart |
 | `agent.label` | string | e.g. `anthropic:claude-opus-5-5`, `bike-shop-reference-v1` |
 | `judge` | object or null | `{"label": "anthropic:claude-opus-5-5"}`; null when no judge ran |
 | `config.trials_per_scenario` | int | N |
@@ -54,15 +64,39 @@ files (treat as `trials`).
 | `scenario_id` | string | |
 | `trial` | int | 0-based index |
 | `seed` | int | seed used for this trial's fault injection |
+| `counts_as_pass` | bool or null | how this trial counted toward the gate under the run's `config.gate` (see *Which trials count as passing*): true or false, or null when the trial was left out of the statistics. Absent in older files (derive it with the rule below) |
 | `status` | enum | `pass`, `fail`, `disputed` (code and judge disagree), `judge_error` (code passed, judge produced no verdict: unconfirmed, reported apart from `fail` and left out of the Wilson numerator and denominator unless `judge_errors` is `fail`) |
 | `disagreement` | enum or null | `code_pass_judge_fail` or `code_fail_judge_pass` when `status` is `disputed` |
 | `code_passed` | bool | all code assertions passed and the agent did not raise |
 | `error` | string or null | exception raised by the agent, if any (the trial stops there) |
 | `transcript` | event[] | the conversation, numbered; judges cite these indices |
-| `tool_calls` | object[] | flat list: `index`, `turn`, `id`, `name`, `args`, `result`, `is_error`, `error_kind`, `injected_fault` |
+| `tool_calls` | object[] | flat list in call order: `index` (0-based position in this list), `turn`, `id`, `name`, `args`, `result`, `is_error`, `error_kind`, `injected_fault` |
 | `final_state` | object | toolset state after the last turn |
-| `assertions` | object[] | `kind`, `passed`, `message`, `expected`, `actual`, `diff` (string[] of per-path differences) |
+| `assertions` | object[] | `kind`, `passed`, `message`, `expected`, `actual`, `diff` (string[] of per-path differences), `call_index` (see below) |
 | `judge_verdict` | object or null | `passed` (bool, or null on judge error), `reason`, `cited_turn` (transcript index or null), `judge`, `error` |
+
+### Call numbering: 0-based fields, 1-based messages
+
+`tool_calls[].index` and `assertions[].call_index` count from 0. The human-readable
+`assertions[].message` counts calls from 1, the way a person reads a list: "closest was
+call #3 (turn 2)" refers to `tool_calls[2]`. Transcript `index` is 0-based too; `turn` is
+1-based everywhere.
+
+### assertion `call_index`
+
+The 0-based index into `tool_calls` of the one call an assertion result is about, or null
+when it is about no single call. Absent in older files (treat as null). It is set for:
+
+| kind | result | `call_index` |
+|---|---|---|
+| `tool_called` | passed (no `times`) | the first call that matched |
+| `tool_called` | failed: arguments matched but in the wrong turn | the first such call |
+| `tool_called` | failed: no call matched the arguments | the closest call by name (the one in the message and `diff`) |
+| `tool_not_called` | failed | the first banned call found |
+
+It is null for `tool_called` with `times` (the result is about a count; the message lists
+the calls), for a `tool_called` whose tool was never called, for `tool_order`,
+`final_state`, `agent_error`, and for a passing `tool_not_called`.
 
 ### event
 
@@ -79,6 +113,33 @@ user turn). By type:
 `error_kind` is one of `timeout` / `error` (scripted fault), `invalid_args` (failed the
 tool's JSON schema), `tool_error` (the tool raised a domain error), `unknown_tool`, or
 null.
+
+## Which trials count as passing
+
+The gate computes, per scenario and pooled over the suite, `passes` (the Wilson
+numerator) and `graded` (the denominator). Each trial counts as follows; this is
+`trial_counts_as_pass` in `src/agent_gate/gate.py`, and its value is written to
+`trials[].counts_as_pass`.
+
+| `status` | `on_disagreement` (`--on-disagreement`) | `judge_errors` (`--judge-errors`) | counts as |
+|---|---|---|---|
+| `pass` | any | any | pass |
+| `fail` | any | any | fail |
+| `disputed`, `code_pass_judge_fail` | `fail` (default) | any | fail |
+| `disputed`, `code_pass_judge_fail` | `code` | any | pass |
+| `disputed`, `code_pass_judge_fail` | `judge` | any | fail |
+| `disputed`, `code_fail_judge_pass` | `fail` (default) | any | fail |
+| `disputed`, `code_fail_judge_pass` | `code` | any | fail |
+| `disputed`, `code_fail_judge_pass` | `judge` | any | pass |
+| `judge_error` | any | `error` (default) | left out (null); the run is marked `incomplete`, `passed` is false and the CLI exits 2 |
+| `judge_error` | any | `ignore` | left out (null); the gate decides on the remaining trials |
+| `judge_error` | any | `fail` | fail |
+
+So `passes` is the number of trials with `counts_as_pass` true and `graded` the number
+with a non-null value. A disputed trial counts as a pass only when the policy names the
+grader that passed it; under `fail` both kinds count as failures. A trial whose code
+assertions failed and whose judge errored is `fail`, not `judge_error`. A scenario with
+`graded` 0 never passes the gate.
 
 ## Notes for a viewer
 

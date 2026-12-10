@@ -413,7 +413,9 @@ broken".
   results and judge verdicts. The format is versioned and documented in
   [docs/results-schema.md](docs/results-schema.md), with a JSON Schema in
   [schema/results.schema.json](schema/results.schema.json) that the tests validate real
-  output against.
+  output against. Within 1.x fields are only added, so consumers ignore unknown fields
+  and the schema allows them. Each trial carries `counts_as_pass`, how it counted toward
+  the gate, so consumers do not re-derive the dispute and judge-error rules.
 * `report.html`: one self-contained file (no scripts, no external assets) with the gate
   verdict, a per-scenario interval chart, and every transcript with the judge's cited
   entry highlighted.
