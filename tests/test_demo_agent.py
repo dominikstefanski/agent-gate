@@ -52,3 +52,13 @@ def test_reference_agent_is_deterministic(variant):
     s = next(s for s in SCENARIOS if s.id == "fault-availability-flaky")
     a, b = make_agent(variant), make_agent(variant)
     assert run_trial(s, a, seed=5).events() == run_trial(s, b, seed=5).events()
+
+
+def test_concurrent_trials_match_sequential_trials():
+    from agent_gate.suite import run_suite
+
+    subset = [s for s in SCENARIOS if s.id.startswith(("fault-", "reschedule-"))]
+    seq = run_suite(subset, make_agent("v1"), trials=4, concurrency=1)
+    par = run_suite(subset, make_agent("v1"), trials=4, concurrency=4)
+    key = lambda r: [(t.scenario_id, t.trial, t.status, t.episode.events()) for t in r.trials]  # noqa: E731
+    assert key(seq) == key(par)
