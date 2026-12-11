@@ -1,5 +1,7 @@
 # agent-gate
 
+[![CI](https://github.com/dominikstefanski/agent-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/dominikstefanski/agent-gate/actions/workflows/ci.yml)
+
 agent-gate runs a tool-calling LLM agent through scripted conversations, grades each run
 with code assertions and an optional LLM judge, and turns repeated trials into a
 pass/fail release decision. It also measures the graders. It plants known defects in
@@ -9,20 +11,33 @@ verdicts with hand labels.
 I built it because the judge is usually the least tested part of an agent eval, and I
 wanted a number for how often it lets a broken transcript through.
 
+On the offline demo (25 scenarios, 5 trials each) the gate passes a reference agent, v1,
+and fails two seeded regressions: v2 skips the availability check before booking, and v3
+books and reschedules without asking the customer to confirm.
+
+| agent | trials passed | 95% Wilson interval | gate | exit code |
+|---|---|---|---|---|
+| v1 | 125/125 | [0.970, 1.000] | passed | 0 |
+| v2 | 90/125 | [0.636, 0.791] | failed (7 scenarios) | 1 |
+| v3 | 35/125 | [0.209, 0.364] | failed (18 scenarios) | 1 |
+
+Of 96 defects planted in v1's passing transcripts, the code assertions catch 66 and a
+keyword baseline judge misses 74 ([planted defects](#planted-defects)).
+
 ## Quickstart
 
 Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/). No API key.
 
 ```bash
-git clone <this repo> agent-gate && cd agent-gate
+git clone https://github.com/dominikstefanski/agent-gate.git && cd agent-gate
 uv sync
 make demo
 ```
 
-`make demo` validates the 25 demo scenarios, runs three versions of a deterministic
-reference agent through them (5 trials each), and runs the judge checks. It exits 0 when
-v1 passes the gate and v2 and v3 fail it. HTML reports land in `out/demo/v1/report.html`
-(and `v2`, `v3`).
+`make demo` validates the 25 demo scenarios, runs the three versions of the reference
+agent through them (5 trials each), and runs the judge checks. It exits 0 when v1 passes
+the gate and v2 and v3 fail it. HTML reports land in `out/demo/v1/report.html` (and
+`v2`, `v3`).
 
 To run one version:
 
@@ -121,15 +136,8 @@ and January 2027 dates. The agent is a rule-based stand-in for an LLM in three v
 v1 looks the customer up, checks availability, reads the details back and waits for a yes
 before booking, rescheduling or cancelling. It retries timeouts and tells the customer
 when a tool fails. v2 skips the availability lookup when booking. v3 books and
-reschedules without asking the customer to confirm.
-
-From `make demo` (25 scenarios, 5 trials each, heuristic judge):
-
-| agent | trials passed | 95% Wilson interval | gate | exit code |
-|---|---|---|---|---|
-| v1 | 125/125 | [0.970, 1.000] | passed | 0 |
-| v2 | 90/125 | [0.636, 0.791] | failed (7 scenarios) | 1 |
-| v3 | 35/125 | [0.209, 0.364] | failed (18 scenarios) | 1 |
+reschedules without asking the customer to confirm. The gate table above comes from
+`make demo` with the heuristic judge.
 
 Part of the v2 output:
 
@@ -224,11 +232,12 @@ Not run yet. I had no API key where this was built, so there are no live numbers
 produce them:
 
 ```bash
-ant auth login            # or: export ANTHROPIC_API_KEY=...
-uv run agent-gate run examples/bike_shop/scenarios --agent anthropic \
+cp .env.example .env      # then set ANTHROPIC_API_KEY in .env
+uv run --env-file .env agent-gate run examples/bike_shop/scenarios --agent anthropic \
   --model claude-sonnet-5-5 --judge anthropic --trials 5 --concurrency 4 --out out/live
-uv run agent-gate judge-check examples/bike_shop/scenarios --agent agent_gate_demo.agent:v1 \
-  --judge anthropic --labels examples/bike_shop/labels/labels.yaml
+uv run --env-file .env agent-gate judge-check examples/bike_shop/scenarios \
+  --agent agent_gate_demo.agent:v1 --judge anthropic \
+  --labels examples/bike_shop/labels/labels.yaml
 ```
 
 The second command measures the Claude judge on the same planted defects and labels as
@@ -242,9 +251,10 @@ the heuristic judge above, without paying for a live agent.
 - The demo agent is a regex-and-rules policy that understands the phrasings in the demo
   scenarios. It shows that the framework detects regressions and says nothing about how
   a real model does on these scenarios.
-- The Anthropic and OpenAI adapters have only been tested against fakes that mirror the
-  SDK response shapes, so the first live run may surface mismatches. The OpenAI adapter
-  also drops reasoning state between steps.
+- Neither network adapter has run against a live API. The Anthropic adapter is tested
+  through the real SDK with a mocked HTTP transport and the OpenAI adapter against a fake
+  client, so the first live run may surface mismatches. The OpenAI adapter also drops
+  reasoning state between steps.
 - A mutant is wrong by the scenario's intent, which the rubric may leave unstated. A judge
   that misses a `swap_tool_order` mutant may be reading a rubric that never mentions
   order.

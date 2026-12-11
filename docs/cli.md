@@ -36,8 +36,9 @@ the same way. The adapter replays its own assistant turns with the original cont
 blocks, thinking blocks included, since current Claude models expect them back
 unchanged. It sends all results of a parallel tool step in one message, sets depth with
 `output_config.effort` instead of temperature or thinking budgets, and turns on
-server-side refusal fallbacks. A refusal that survives the fallback, or a response cut
-off at `max_tokens`, fails the trial with the reason recorded.
+server-side refusal fallbacks for models that have them (Haiku does not). A refusal that
+survives the fallback, or a response cut off at `max_tokens` or the context window, fails
+the trial with the reason recorded.
 
 `--agent openai --model <id>` uses Chat Completions through the `openai` SDK. Malformed
 tool-argument JSON is passed on to the toolset under `_unparseable_arguments`, so schema
@@ -47,9 +48,11 @@ validation rejects it and the agent sees the error.
 `ScriptedModel` replays a fixed list of replies (used in tests). `RuleAgent` wraps a pure
 policy function (the demo agent).
 
-Keys come from the environment, see [`.env.example`](../.env.example). Both network
-adapters are unit-tested against fake clients that record each request and return canned
-responses, so no test needs a key.
+Keys come from the environment: `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`. To keep them in
+a file, copy [`.env.example`](../.env.example) to `.env` and run
+`uv run --env-file .env agent-gate ...`. No test needs a key. The Anthropic adapter is
+tested through the real SDK with a mocked HTTP transport, and both adapters against fake
+clients that record each request and return canned responses.
 
 ## Output files
 
