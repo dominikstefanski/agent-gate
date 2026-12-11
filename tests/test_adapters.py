@@ -94,7 +94,7 @@ def test_anthropic_tool_loop_against_fake_client(scenario):
 
 
 def test_anthropic_refusal_and_truncation_raise():
-    for stop in ("refusal", "max_tokens"):
+    for stop in ("refusal", "max_tokens", "model_context_window_exceeded"):
         client = FakeAnthropic([anthropic_response(block("text", text=""), stop=stop)])
         agent = AnthropicAgent(system="s", client=client)
         with pytest.raises(AgentError):
@@ -117,6 +117,69 @@ def test_anthropic_without_fallbacks_uses_plain_endpoint():
     assert (
         "fallbacks" not in calls[0] and "betas" not in calls[0] and "output_config" not in calls[0]
     )
+
+
+def test_anthropic_haiku_has_no_server_side_fallback():
+    client = FakeAnthropic([anthropic_response(block("text", text="hi"))])
+    AnthropicAgent("claude-haiku-5-5", system="s", client=client).respond([UserMessage("hi")], [])
+    assert "fallbacks" not in client.requests[0] and "betas" not in client.requests[0]
+
+
+def test_anthropic_wire_format_through_the_real_sdk():
+    """Same loop as above, but through anthropic.Anthropic with a mocked HTTP transport, so
+    the SDK serialises the request: replayed response objects included."""
+    anthropic = pytest.importorskip("anthropic")
+    httpx = pytest.importorskip("httpx2")
+
+    def message(stop, *content):
+        return {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-opus-5-5",
+            "stop_reason": stop,
+            "stop_sequence": None,
+            "content": list(content),
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+        }
+
+    replies = [
+        message(
+            "tool_use",
+            {"type": "thinking", "thinking": "", "signature": "sig-1"},
+            {"type": "tool_use", "id": "tu_1", "name": "lookup", "input": {"key": "a"}},
+            {"type": "tool_use", "id": "tu_2", "name": "lookup", "input": {"key": "zz"}},
+        ),
+        message("end_turn", {"type": "text", "text": "Note a is 'old'."}),
+    ]
+    sent = []
+
+    def handler(request):
+        sent.append((request.url.path, request.headers, json.loads(request.content)))
+        return httpx.Response(200, json=replies[len(sent) - 1])
+
+    client = anthropic.Anthropic(
+        api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    s = make_scenario(turns=[{"user": "what does note a say?"}])
+    episode = run_trial(s, AnthropicAgent(system="s", client=client), toolset_cls=NotesDesk)
+    assert episode.error is None and episode.turns[0].steps[-1].text == "Note a is 'old'."
+
+    path, headers, first = sent[0]
+    assert path == "/v1/messages"
+    assert headers["anthropic-beta"] == "server-side-fallback-2026-07-01"
+    assert first["fallbacks"] == "default"
+    assert first["output_config"] == {"effort": "medium"}
+    assert first["tools"][0]["input_schema"] == NotesDesk.schema_for("lookup")
+    _, _, second = sent[1]
+    assistant, results = second["messages"][1], second["messages"][2]
+    assert [b["type"] for b in assistant["content"]] == ["thinking", "tool_use", "tool_use"]
+    assert assistant["content"][0] == {"type": "thinking", "thinking": "", "signature": "sig-1"}
+    # Both parallel results go back in one user message, in call order.
+    assert [(b["tool_use_id"], b["is_error"]) for b in results["content"]] == [
+        ("tu_1", False),
+        ("tu_2", True),
+    ]
 
 
 def test_anthropic_message_translation_merges_parallel_results_and_user_turns():

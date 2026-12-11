@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from agent_gate.agents.anthropic import FALLBACK_BETA, TRUNCATED, supports_fallbacks
 from agent_gate.transcript import render_events
 
 JUDGE_SYSTEM = """\
@@ -130,13 +131,13 @@ class AnthropicJudge:
         client: Any = None,
         effort: str | None = "high",
         max_tokens: int = 4096,
-        use_fallbacks: bool = True,
+        use_fallbacks: bool | None = None,  # None: on where the model supports them
     ) -> None:
         self.model = model
         self.label = f"anthropic:{model}"
         self.effort = effort
         self.max_tokens = max_tokens
-        self.use_fallbacks = use_fallbacks
+        self.use_fallbacks = supports_fallbacks(model) if use_fallbacks is None else use_fallbacks
         if client is None:
             import anthropic
 
@@ -159,7 +160,7 @@ class AnthropicJudge:
         try:
             if self.use_fallbacks:
                 response = self.client.beta.messages.create(
-                    **kwargs, betas=["server-side-fallback-2026-07-01"], fallbacks="default"
+                    **kwargs, betas=[FALLBACK_BETA], fallbacks="default"
                 )
             else:
                 response = self.client.messages.create(**kwargs)
@@ -169,8 +170,8 @@ class AnthropicJudge:
             details = getattr(response, "stop_details", None)
             category = getattr(details, "category", None)
             return Verdict(None, "", judge=self.label, error=f"judge refused (category {category})")
-        if response.stop_reason == "max_tokens":
-            return Verdict(None, "", judge=self.label, error="judge hit max_tokens")
+        if response.stop_reason in TRUNCATED:
+            return Verdict(None, "", judge=self.label, error=f"judge {response.stop_reason}")
         text = "".join(b.text for b in response.content if getattr(b, "type", None) == "text")
         return parse_verdict(text, len(request.events), self.label)
 

@@ -11,8 +11,9 @@ Translation choices:
 * Thinking is left at the model default (adaptive on current models) and depth is set
   with ``output_config.effort``; ``temperature`` and thinking budgets are rejected by
   current models, so they are not sent.
-* Refusal fallbacks (``fallbacks: "default"``) are on by default; a request that is still
-  refused raises :class:`AgentError`, which the runner records as a failed trial.
+* Refusal fallbacks (``fallbacks: "default"``) are on by default, except for Haiku models,
+  which have no server-side fallback. A request that is still refused raises
+  :class:`AgentError`, which the runner records as a failed trial.
 """
 
 from __future__ import annotations
@@ -33,6 +34,13 @@ from agent_gate.types import (
 
 PROVIDER = "anthropic"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# Stop reasons after which the turn is incomplete and must not be graded as a reply.
+TRUNCATED = ("max_tokens", "model_context_window_exceeded")
+
+
+def supports_fallbacks(model: str) -> bool:
+    """Server-side refusal fallbacks exist for Opus, Sonnet and Fable, not for Haiku."""
+    return not model.startswith("claude-haiku")
 
 
 def to_anthropic_tools(tools: Sequence[ToolSpec]) -> list[dict[str, Any]]:
@@ -96,14 +104,14 @@ class AnthropicAgent:
         client: Any = None,
         max_tokens: int = 16000,
         effort: str | None = "medium",
-        use_fallbacks: bool = True,
+        use_fallbacks: bool | None = None,  # None: on where the model supports them
     ) -> None:
         self.model = model
         self.label = f"anthropic:{model}"
         self.system = system
         self.max_tokens = max_tokens
         self.effort = effort
-        self.use_fallbacks = use_fallbacks
+        self.use_fallbacks = supports_fallbacks(model) if use_fallbacks is None else use_fallbacks
         if client is None:
             import anthropic
 
@@ -130,8 +138,8 @@ class AnthropicAgent:
         if response.stop_reason == "refusal":
             details = getattr(response, "stop_details", None)
             raise AgentError(f"model refused (category {getattr(details, 'category', None)})")
-        if response.stop_reason == "max_tokens":
-            raise AgentError(f"response truncated at max_tokens={self.max_tokens}")
+        if response.stop_reason in TRUNCATED:
+            raise AgentError(f"response truncated ({response.stop_reason})")
 
         text_parts: list[str] = []
         calls: list[ToolCall] = []
