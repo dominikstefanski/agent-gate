@@ -152,6 +152,19 @@ def test_judge_errors_ignore_gates_on_the_rest(monkeypatch, tmp_path):
     assert code == EXIT_GATE_FAILED  # scenarios with nothing graded cannot pass
 
 
+def test_reports_count_passes_out_of_graded_trials(monkeypatch, tmp_path):
+    # With judge errors ignored, a rubric scenario has 3 trials and 0 graded. The reports
+    # must say 0/0, as the terminal summary does, not 0/3 as if the trials had failed.
+    run_with_broken_judge(monkeypatch, tmp_path, "--judge-errors", "ignore")
+    html = (tmp_path / "out" / "report.html").read_text()
+    assert "<span class='meta'>0/0</span>" in html
+    assert "<span class='meta'>0/3</span>" not in html
+    junit = ET.parse(tmp_path / "out" / "junit.xml").getroot()
+    messages = [f.get("message") for f in junit.iter("failure")]
+    assert messages and all(m.startswith("0/0 passed") for m in messages)
+    assert "cites #None" not in (tmp_path / "out" / "junit.xml").read_text()
+
+
 def test_judge_errors_fail_counts_them_as_failures(monkeypatch, tmp_path):
     code, doc = run_with_broken_judge(monkeypatch, tmp_path, "--judge-errors", "fail")
     assert code == EXIT_GATE_FAILED

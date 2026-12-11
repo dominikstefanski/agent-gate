@@ -136,7 +136,7 @@ def render_html(doc: dict[str, Any]) -> str:
         status = "pass" if sm["gate_passed"] else "fail"
         rows.append(
             f"<tr><td><a href='#s-{escape(s['id'])}'>{escape(s['id'])}</a></td>"
-            f"<td class='num'>{sm['passes']}/{sm['trials']}</td>"
+            f"<td class='num'>{sm['passes']}/{sm['graded']}</td>"
             f"<td class='num'>{sm['ci_low']:.3f} to {sm['ci_high']:.3f}</td>"
             f"<td>{_ci_bar(sm['ci_low'], sm['ci_high'], sm['pass_rate'], minimum)}</td>"
             f"<td class='num'>{sm['disputed'] or ''}</td>"
@@ -151,7 +151,7 @@ def render_html(doc: dict[str, Any]) -> str:
         rubric = f"<p><b>Rubric:</b> {escape(s['rubric'])}</p>" if s["rubric"] else ""
         sections.append(
             f"<details id='s-{escape(s['id'])}'><summary><span class='status-{status}'>{status}"
-            f"</span> {escape(s['id'])} <span class='meta'>{sm['passes']}/{sm['trials']}</span>"
+            f"</span> {escape(s['id'])} <span class='meta'>{sm['passes']}/{sm['graded']}</span>"
             f"</summary><div><p>{escape(s['description'])}</p>{rubric}"
             + "".join(_trial(t) for t in trials)
             + "</div></details>"
@@ -166,7 +166,7 @@ def render_html(doc: dict[str, Any]) -> str:
 <h1><span class="verdict {verdict}">gate {verdict}</span>{escape(doc["agent"]["label"])}</h1>
 <div class="meta">run {escape(doc["run_id"])} · {escape(doc["started_at"])} · judge
 {escape(judge)} · {doc["config"]["trials_per_scenario"]} trials per scenario</div>
-<p>Suite: {suite["passes"]}/{suite["trials"]} trials passed, Wilson interval
+<p>Suite: {suite["passes"]}/{suite["graded"]} trials passed, Wilson interval
 {suite["ci_low"]:.3f} to {suite["ci_high"]:.3f} (gate needs lower bound
 &ge; {doc["config"]["gate"]["suite_min_lower_bound"]} for the suite and &ge; {minimum}
 per scenario).</p>

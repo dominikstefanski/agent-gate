@@ -18,7 +18,8 @@ def _trial_lines(trial: dict[str, Any]) -> list[str]:
     if v is not None:
         verdict = {True: "pass", False: "fail", None: "error"}[v["passed"]]
         detail = v["error"] or v["reason"]
-        lines.append(f"  judge: {verdict} (cites #{v['cited_turn']}): {detail}")
+        cites = f" (cites #{v['cited_turn']})" if v["cited_turn"] is not None else ""
+        lines.append(f"  judge: {verdict}{cites}: {detail}")
     return lines
 
 
@@ -54,7 +55,7 @@ def junit_xml(doc: dict[str, Any]) -> str:
         sm = s["summary"]
         case = ET.SubElement(suite, "testcase", classname=f"agent-gate.{agent}", name=s["id"])
         headline = (
-            f"{sm['passes']}/{sm['trials']} passed, Wilson lower bound {sm['ci_low']:.3f}"
+            f"{sm['passes']}/{sm['graded']} passed, Wilson lower bound {sm['ci_low']:.3f}"
             f" (min {doc['config']['gate']['min_lower_bound']})"
         )
         details = [line for t in by_scenario.get(s["id"], []) for line in _trial_lines(t)]
