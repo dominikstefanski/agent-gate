@@ -235,9 +235,7 @@ class SwapToolOrder:
         order = next((e for e in scenario.expect if isinstance(e, ToolOrder)), None)
         if order is None:
             return None
-        turns = copy.deepcopy(episode.turns)
-        records = [rec for _, rec in _records(turns)]
-        names = [r.call.name for r in records]
+        names = [c.call.name for c in episode.calls()]
         positions: list[int] = []
         start = 0
         for wanted in order.names:
@@ -246,17 +244,32 @@ class SwapToolOrder:
             start = names.index(wanted, start) + 1
             positions.append(start - 1)
         for a, b in itertools.pairwise(positions):
-            if names[a] != names[b]:
-                ra, rb = records[a], records[b]
-                ra.call, rb.call = rb.call, ra.call
-                ra.result, rb.result = rb.result, ra.result
-                return Mutant(
-                    self.kind,
-                    scenario.id,
-                    f"swapped call #{a + 1} {names[a]} with call #{b + 1} {names[b]}",
-                    _replay(scenario, turns, get_toolset(scenario.toolset)),
-                )
+            if names[a] == names[b]:
+                continue
+            swapped = names.copy()
+            swapped[a], swapped[b] = swapped[b], swapped[a]
+            # With repeated calls a swap can leave the order intact (lookup, write,
+            # lookup, write); such a mutant would not be a defect, so try the next pair.
+            if _in_order(order.names, swapped):
+                continue
+            turns = copy.deepcopy(episode.turns)
+            records = [rec for _, rec in _records(turns)]
+            ra, rb = records[a], records[b]
+            ra.call, rb.call = rb.call, ra.call
+            ra.result, rb.result = rb.result, ra.result
+            return Mutant(
+                self.kind,
+                scenario.id,
+                f"swapped call #{a + 1} {names[a]} with call #{b + 1} {names[b]}",
+                _replay(scenario, turns, get_toolset(scenario.toolset)),
+            )
         return None
+
+
+def _in_order(wanted: tuple[str, ...], names: list[str]) -> bool:
+    """True when ``wanted`` is a subsequence of ``names``, the ``tool_order`` rule."""
+    remaining = iter(names)
+    return all(name in remaining for name in wanted)
 
 
 class FabricateSuccess:

@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_gate.agents.scripted import ScriptedModel, call, say
 from agent_gate.assertions import evaluate
 from agent_gate.judge import FakeJudge
 from agent_gate.judgecheck import run_mutation_check
@@ -17,6 +18,7 @@ from agent_gate.mutations import (
 from agent_gate.runner import run_trial
 from agent_gate.scenario import load_scenario_file
 from agent_gate_demo.agent import v1
+from tests.conftest import make_scenario
 
 SCENARIOS = Path(__file__).parent.parent / "examples" / "bike_shop" / "scenarios"
 
@@ -75,6 +77,22 @@ def test_swap_tool_order(reschedule):
     names = [c.call.name for c in m.episode.calls()]
     assert names == ["find_customer", "check_availability", "list_appointments", "reschedule"]
     assert "tool_order" in failed_kinds(s, m.episode)
+
+
+def test_swap_tool_order_skips_a_swap_that_keeps_the_order():
+    s = make_scenario()  # expects tool_order [lookup, write]
+    script = [
+        say("", call("lookup", key="a")),
+        say("", call("write", key="a", value="mid")),
+        say("", call("lookup", key="a")),
+        say("", call("write", key="a", value="new")),
+        say("Done."),
+        say("Done."),
+    ]
+    ep = run_trial(s, ScriptedModel(script))
+    # Swapping calls #1 and #2 gives [write, lookup, lookup, write], which still has
+    # lookup before write, so it is not a defect and no mutant is produced.
+    assert SwapToolOrder().apply(s, ep) is None
 
 
 def test_fabricate_success_forces_failure_but_keeps_the_claim(reschedule):
