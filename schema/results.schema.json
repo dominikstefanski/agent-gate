@@ -29,7 +29,7 @@
         "base_seed": {"type": "integer"},
         "gate": {
           "type": "object",
-          "required": ["min_lower_bound", "suite_min_lower_bound", "confidence", "on_disagreement"],
+          "required": ["min_lower_bound", "suite_min_lower_bound", "confidence", "on_disagreement", "judge_errors"],
           "properties": {
             "min_lower_bound": {"type": "number", "minimum": 0, "maximum": 1},
             "suite_min_lower_bound": {"type": "number", "minimum": 0, "maximum": 1},
@@ -42,7 +42,7 @@
     },
     "gate": {
       "type": "object",
-      "required": ["passed", "reasons", "suite"],
+      "required": ["passed", "incomplete", "reasons", "suite"],
       "properties": {
         "passed": {"type": "boolean"},
         "incomplete": {"type": "boolean"},
@@ -57,7 +57,7 @@
   "$defs": {
     "rate": {
       "type": "object",
-      "required": ["trials", "passes", "pass_rate", "ci_low", "ci_high"],
+      "required": ["trials", "graded", "passes", "pass_rate", "ci_low", "ci_high"],
       "properties": {
         "trials": {"type": "integer", "minimum": 0},
         "graded": {"type": "integer", "minimum": 0},
@@ -81,7 +81,7 @@
         "expect": {"type": "array", "items": {"type": "object", "minProperties": 1, "maxProperties": 1}},
         "summary": {
           "type": "object",
-          "required": ["trials", "passes", "pass_rate", "ci_low", "ci_high", "disputed", "judge_errors", "gate_passed"],
+          "required": ["trials", "graded", "passes", "pass_rate", "ci_low", "ci_high", "disputed", "judge_errors", "gate_passed"],
           "properties": {
             "trials": {"type": "integer", "minimum": 1},
             "passes": {"type": "integer", "minimum": 0},
@@ -126,7 +126,7 @@
     },
     "trial": {
       "type": "object",
-      "required": ["scenario_id", "trial", "seed", "status", "disagreement", "code_passed", "error", "transcript", "tool_calls", "final_state", "assertions", "judge_verdict"],
+      "required": ["scenario_id", "trial", "seed", "status", "disagreement", "code_passed", "counts_as_pass", "error", "transcript", "tool_calls", "final_state", "assertions", "judge_verdict"],
       "properties": {
         "scenario_id": {"type": "string"},
         "trial": {"type": "integer", "minimum": 0},
@@ -160,7 +160,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["kind", "passed", "message", "expected", "actual", "diff"],
+            "required": ["kind", "passed", "message", "expected", "actual", "diff", "call_index"],
             "properties": {
               "kind": {"enum": ["tool_called", "tool_not_called", "tool_order", "final_state", "agent_error"]},
               "passed": {"type": "boolean"},

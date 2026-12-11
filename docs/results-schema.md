@@ -9,10 +9,10 @@ fields keep the major version. Renamed or removed fields, or a changed meaning, 
 
 ## Unknown fields
 
-Within 1.x a new optional field can appear on any object. A consumer should ignore fields
-it does not know, and treat a documented field that is absent (written by an older
-version) as described in its row. The published schema follows the same rule: no object
-in it sets `additionalProperties: false`, so a file with extra fields still validates.
+Within 1.x a new optional field can appear on any object, and a consumer should ignore
+fields it does not know. Every field listed on this page is written by 1.0. The
+published schema follows the same rule: no object in it sets
+`additionalProperties: false`, so a file with extra fields still validates.
 The listed fields stay strict: types, enums, required fields and the `expect` entries
 (exactly one key each). The test suite also checks agent-gate's own output against a
 copy of the schema with every object closed, so every field the code writes is listed in
@@ -29,9 +29,9 @@ the schema and on this page.
 | `judge` | object or null | `{"label": "anthropic:claude-opus-5-5"}`, or null when no judge ran |
 | `config.trials_per_scenario` | int | N |
 | `config.base_seed` | int | base for per-trial seeds |
-| `config.gate` | object | `min_lower_bound`, `suite_min_lower_bound`, `confidence`, `on_disagreement` (`fail` / `code` / `judge`), `judge_errors` (`fail` / `error` / `ignore`, default `error`, absent in files written before it existed) |
+| `config.gate` | object | `min_lower_bound`, `suite_min_lower_bound`, `confidence`, `on_disagreement` (`fail` / `code` / `judge`), `judge_errors` (`fail` / `error` / `ignore`, default `error`) |
 | `gate.passed` | bool | the release decision |
-| `gate.incomplete` | bool | true when a trial has no judge verdict and `judge_errors` is `error`. The gate could not decide, the CLI exits 2 and `passed` is false. Absent in older files (treat as false) |
+| `gate.incomplete` | bool | true when a trial has no judge verdict and `judge_errors` is `error`. The gate could not decide, the CLI exits 2 and `passed` is false |
 | `gate.reasons` | string[] | why it failed (empty when it passed) |
 | `gate.suite` | rate | all trials pooled (see *rate* below) |
 | `scenarios` | scenario[] | one entry per scenario, in run order |
@@ -42,8 +42,7 @@ A *rate* is `{trials, graded, passes, pass_rate, ci_low, ci_high}`, where `ci_lo
 is the Wilson score interval at `config.gate.confidence`. `passes` counts trials that count
 as passing under the disagreement policy. `graded` is the Wilson denominator: `trials`
 minus the trials whose judge errored, unless `judge_errors` is `fail` (then it equals
-`trials`). `pass_rate` is `passes / graded`. `graded` was added later and is absent in
-older files (treat as `trials`).
+`trials`). `pass_rate` is `passes / graded`.
 
 ## scenario
 
@@ -64,7 +63,7 @@ older files (treat as `trials`).
 | `scenario_id` | string | |
 | `trial` | int | 0-based index |
 | `seed` | int | seed used for this trial's fault injection |
-| `counts_as_pass` | bool or null | how this trial counted toward the gate under the run's `config.gate` (see *Which trials count as passing*): true or false, or null when the trial was left out of the statistics. Absent in older files (derive it with the rule below) |
+| `counts_as_pass` | bool or null | how this trial counted toward the gate under the run's `config.gate` (see *Which trials count as passing*): true or false, or null when the trial was left out of the statistics |
 | `status` | enum | `pass`, `fail`, `disputed` (code and judge disagree), `judge_error` (code passed, judge produced no verdict, reported apart from `fail` and left out of the Wilson numerator and denominator unless `judge_errors` is `fail`) |
 | `disagreement` | enum or null | `code_pass_judge_fail` or `code_fail_judge_pass` when `status` is `disputed` |
 | `code_passed` | bool | all code assertions passed and the agent did not raise |
@@ -85,7 +84,7 @@ call #3 (turn 2)" refers to `tool_calls[2]`. Transcript `index` is 0-based too. 
 ### assertion `call_index`
 
 The 0-based index into `tool_calls` of the one call an assertion result is about, or null
-when it is about no single call. Absent in older files (treat as null). It is set for:
+when it is about no single call. It is set for:
 
 | kind | result | `call_index` |
 |---|---|---|
