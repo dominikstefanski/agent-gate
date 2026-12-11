@@ -7,8 +7,10 @@ import pytest
 
 from agent_gate.agents.anthropic import AnthropicAgent, to_anthropic_messages
 from agent_gate.agents.base import AgentError
+from agent_gate.agents.loader import load_agent
 from agent_gate.agents.openai import OpenAIAgent, to_openai_messages
 from agent_gate.assertions import evaluate
+from agent_gate.judge import make_judge
 from agent_gate.runner import run_trial
 from agent_gate.types import (
     AssistantMessage,
@@ -279,3 +281,14 @@ def test_openai_refusal_and_length_raise():
 def test_openai_message_translation():
     msgs = to_openai_messages("sys", [UserMessage("hi"), AssistantMessage(text="hello")])
     assert msgs[-1] == {"role": "assistant", "content": "hello"}
+
+
+def test_empty_model_overrides_in_the_environment_mean_unset(monkeypatch):
+    # `uv run --env-file .env` exports the blank lines of .env.example as empty strings.
+    monkeypatch.setenv("AGENT_GATE_ANTHROPIC_MODEL", "")
+    monkeypatch.setenv("AGENT_GATE_JUDGE_MODEL", "")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    pytest.importorskip("anthropic")
+    assert load_agent("anthropic").label == "anthropic:claude-opus-5-5"
+    judge = make_judge("anthropic")
+    assert judge is not None and judge.label == "anthropic:claude-opus-5-5"

@@ -22,7 +22,8 @@ def load_agent(spec: str, model: str | None = None, system_prompt: str | None = 
         from agent_gate.agents.anthropic import AnthropicAgent
 
         return AnthropicAgent(
-            model=model or os.environ.get("AGENT_GATE_ANTHROPIC_MODEL", "claude-opus-5-5"),
+            # `or` so an empty AGENT_GATE_ANTHROPIC_MODEL= line in .env means "unset".
+            model=model or os.environ.get("AGENT_GATE_ANTHROPIC_MODEL") or "claude-opus-5-5",
             system=system,
         )
     if spec == "openai":

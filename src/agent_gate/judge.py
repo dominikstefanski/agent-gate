@@ -233,5 +233,7 @@ def make_judge(name: str, model: str | None = None) -> Judge | None:
     if name == "heuristic":
         return HeuristicJudge()
     if name == "anthropic":
-        return AnthropicJudge(model or os.environ.get("AGENT_GATE_JUDGE_MODEL", "claude-opus-5-5"))
+        return AnthropicJudge(
+            model or os.environ.get("AGENT_GATE_JUDGE_MODEL") or "claude-opus-5-5"
+        )
     raise ValueError(f"unknown judge {name!r}; expected none, heuristic or anthropic")
