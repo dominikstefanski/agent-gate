@@ -55,6 +55,18 @@ def test_run_exit_codes_follow_the_gate(tmp_path):
     assert run_cli(*common, "--agent", "agent_gate_demo.agent:v3") == EXIT_GATE_FAILED
 
 
+def test_run_reports_a_scenario_that_passed_every_trial_but_too_few(capsys):
+    # 3/3 has a Wilson lower bound of 0.439, under the default 0.5, so the gate fails
+    # with no failing trial to show.
+    code = run_cli(
+        "run", SCENARIOS / "quote-only.yaml", "--agent", "agent_gate_demo.agent:v1", "--trials", 3
+    )
+    assert code == EXIT_GATE_FAILED
+    out = capsys.readouterr().out
+    assert "FAIL  quote-only" in out
+    assert "all 3 trials passed; more trials are needed to clear it" in out
+
+
 def test_run_rejects_bad_agent_spec(capsys):
     assert run_cli("run", SCENARIOS, "--agent", "nope") == EXIT_BAD_INPUT
     assert run_cli("run", SCENARIOS, "--agent", "agent_gate_demo.agent:missing") == EXIT_BAD_INPUT

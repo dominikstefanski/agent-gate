@@ -190,7 +190,11 @@ def _print_run(run: RunResult, quiet: bool) -> None:
             )
             if s.gate_passed:
                 continue
-            first_bad = next(t for t in trials_by[s.scenario_id] if t.status != "pass")
+            first_bad = next((t for t in trials_by[s.scenario_id] if t.status != "pass"), None)
+            if first_bad is None:
+                # Every trial passed, but too few of them to clear the lower bound.
+                print(f"      all {s.trials} trials passed; more trials are needed to clear it")
+                continue
             for a in first_bad.assertions:
                 if not a.passed:
                     print(f"      trial {first_bad.trial}: {a.message}")
