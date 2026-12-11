@@ -55,6 +55,13 @@ def test_run_exit_codes_follow_the_gate(tmp_path):
     assert run_cli(*common, "--agent", "agent_gate_demo.agent:v3") == EXIT_GATE_FAILED
 
 
+def test_missing_file_and_unimportable_plugin_are_bad_input(tmp_path, capsys):
+    assert run_cli("validate", tmp_path / "missing.yaml") == EXIT_BAD_INPUT
+    assert "missing.yaml" in capsys.readouterr().err
+    assert run_cli("validate", SCENARIOS, "--plugin", "no_such_module") == EXIT_BAD_INPUT
+    assert "--plugin no_such_module" in capsys.readouterr().err
+
+
 def test_run_reports_a_scenario_that_passed_every_trial_but_too_few(capsys):
     # 3/3 has a Wilson lower bound of 0.439, under the default 0.5, so the gate fails
     # with no failing trial to show.

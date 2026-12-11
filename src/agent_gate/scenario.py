@@ -413,6 +413,8 @@ def load_scenario_file(path: Path, *, check_toolset: bool = True) -> Scenario:
     source = str(path)
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise ScenarioError(source, [f"cannot read file: {exc.strerror or exc}"]) from exc
     except yaml.YAMLError as exc:
         raise ScenarioError(source, [f"invalid YAML: {exc}"]) from exc
     scenario = parse_scenario(data, source)

@@ -152,7 +152,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _load(paths: Sequence[Path], plugins: Sequence[str]) -> list[Scenario] | None:
     for module in plugins:
-        importlib.import_module(module)
+        try:
+            importlib.import_module(module)
+        except ImportError as exc:
+            print(f"error: --plugin {module}: {exc}", file=sys.stderr)
+            return None
     scenarios, errors = load_scenarios(paths)
     for e in errors:
         print(f"error: {e}", file=sys.stderr)
