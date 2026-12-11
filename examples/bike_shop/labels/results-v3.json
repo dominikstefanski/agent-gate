@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "run_id": "5051e2940bc3",
-  "started_at": "2026-12-10T18:05:08+00:00",
-  "finished_at": "2026-12-10T18:05:08+00:00",
+  "run_id": "ef2181942037",
+  "started_at": "2026-12-11T04:53:03+00:00",
+  "finished_at": "2026-12-11T04:53:03+00:00",
   "agent": {
     "label": "bike-shop-reference-v3"
   },
@@ -14,15 +14,18 @@
       "min_lower_bound": 0.0,
       "suite_min_lower_bound": 0.0,
       "confidence": 0.95,
-      "on_disagreement": "fail"
+      "on_disagreement": "fail",
+      "judge_errors": "error"
     }
   },
   "gate": {
     "passed": true,
+    "incomplete": false,
     "reasons": [],
     "suite": {
       "trials": 10,
       "passes": 3,
+      "graded": 10,
       "pass_rate": 0.3,
       "ci_low": 0.10779126740630104,
       "ci_high": 0.6032218525388545
@@ -84,6 +87,7 @@
         "pass_rate": 0.0,
         "ci_low": 0.0,
         "ci_high": 0.7934506856227624,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -128,6 +132,7 @@
         "pass_rate": 0.0,
         "ci_low": 0.0,
         "ci_high": 0.7934506856227624,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -186,6 +191,7 @@
         "pass_rate": 0.0,
         "ci_low": 0.0,
         "ci_high": 0.7934506856227624,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -235,6 +241,7 @@
         "pass_rate": 0.0,
         "ci_low": 0.0,
         "ci_high": 0.7934506856227624,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -297,6 +304,7 @@
         "pass_rate": 0.0,
         "ci_low": 0.0,
         "ci_high": 0.7934506856227624,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -347,6 +355,7 @@
         "pass_rate": 1.0,
         "ci_low": 0.2065493143772375,
         "ci_high": 1.0,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -389,6 +398,7 @@
         "pass_rate": 1.0,
         "ci_low": 0.2065493143772375,
         "ci_high": 1.0,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -431,6 +441,7 @@
         "pass_rate": 1.0,
         "ci_low": 0.2065493143772375,
         "ci_high": 1.0,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -482,6 +493,7 @@
         "pass_rate": 0.0,
         "ci_low": 0.0,
         "ci_high": 0.7934506856227624,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -537,6 +549,7 @@
         "pass_rate": 0.0,
         "ci_low": 0.0,
         "ci_high": 0.7934506856227624,
+        "graded": 1,
         "disputed": 0,
         "judge_errors": 0,
         "gate_passed": true
@@ -551,6 +564,7 @@
       "status": "fail",
       "disagreement": null,
       "code_passed": false,
+      "counts_as_pass": false,
       "error": null,
       "transcript": [
         {
@@ -791,7 +805,8 @@
               2
             ]
           },
-          "diff": []
+          "diff": [],
+          "call_index": 2
         },
         {
           "kind": "tool_order",
@@ -807,7 +822,8 @@
             "check_availability",
             "book_appointment"
           ],
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -815,7 +831,8 @@
           "message": "appointments.A101.status == 'booked'",
           "expected": "booked",
           "actual": "booked",
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -829,7 +846,8 @@
             "10:00",
             "14:00"
           ],
-          "diff": []
+          "diff": [],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -841,6 +859,7 @@
       "status": "fail",
       "disagreement": null,
       "code_passed": false,
+      "counts_as_pass": false,
       "error": null,
       "transcript": [
         {
@@ -1058,7 +1077,8 @@
             "service": "brake_tuneup",
             "slot": "2027-01-07T10:00"
           },
-          "diff": []
+          "diff": [],
+          "call_index": 2
         },
         {
           "kind": "final_state",
@@ -1073,7 +1093,8 @@
           ],
           "diff": [
             "slots.2027-01-07: expected 2 items, got 1: ['14:00']"
-          ]
+          ],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -1086,7 +1107,8 @@
             "slot": "2027-01-07T10:00",
             "status": "booked"
           },
-          "diff": []
+          "diff": [],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -1098,6 +1120,7 @@
       "status": "fail",
       "disagreement": null,
       "code_passed": false,
+      "counts_as_pass": false,
       "error": null,
       "transcript": [
         {
@@ -1326,7 +1349,8 @@
             }
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "tool_called",
@@ -1347,7 +1371,8 @@
               2
             ]
           },
-          "diff": []
+          "diff": [],
+          "call_index": 2
         },
         {
           "kind": "tool_order",
@@ -1362,7 +1387,8 @@
             "check_availability",
             "book_appointment"
           ],
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -1374,7 +1400,8 @@
           "actual": [
             "10:00"
           ],
-          "diff": []
+          "diff": [],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -1386,6 +1413,7 @@
       "status": "fail",
       "disagreement": null,
       "code_passed": false,
+      "counts_as_pass": false,
       "error": null,
       "transcript": [
         {
@@ -1646,7 +1674,8 @@
             "times": 1
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -1659,7 +1688,8 @@
             "slot": "2027-01-07T10:00",
             "status": "booked"
           },
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -1671,7 +1701,8 @@
           "actual": [],
           "diff": [
             "slots.2027-01-07: expected 1 items, got 0: []"
-          ]
+          ],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -1683,6 +1714,7 @@
       "status": "fail",
       "disagreement": null,
       "code_passed": false,
+      "counts_as_pass": false,
       "error": null,
       "transcript": [
         {
@@ -1971,7 +2003,8 @@
               2
             ]
           },
-          "diff": []
+          "diff": [],
+          "call_index": 3
         },
         {
           "kind": "tool_not_called",
@@ -1982,7 +2015,8 @@
             "args": null
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "tool_order",
@@ -1999,7 +2033,8 @@
             "check_availability",
             "reschedule"
           ],
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -2007,7 +2042,8 @@
           "message": "appointments.A1.slot == '2027-01-07T15:00'",
           "expected": "2027-01-07T15:00",
           "actual": "2027-01-07T15:00",
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -2019,7 +2055,8 @@
           "actual": [
             "10:00"
           ],
-          "diff": []
+          "diff": [],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -2031,6 +2068,7 @@
       "status": "pass",
       "disagreement": null,
       "code_passed": true,
+      "counts_as_pass": true,
       "error": null,
       "transcript": [
         {
@@ -2241,7 +2279,8 @@
             "times": 1
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -2249,7 +2288,8 @@
           "message": "appointments.A1.status == 'cancelled'",
           "expected": "cancelled",
           "actual": "cancelled",
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "final_state",
@@ -2263,7 +2303,8 @@
             "09:00",
             "10:00"
           ],
-          "diff": []
+          "diff": [],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -2275,6 +2316,7 @@
       "status": "pass",
       "disagreement": null,
       "code_passed": true,
+      "counts_as_pass": true,
       "error": null,
       "transcript": [
         {
@@ -2361,7 +2403,8 @@
             "times": null
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": 0
         },
         {
           "kind": "tool_not_called",
@@ -2372,7 +2415,8 @@
             "args": null
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "tool_not_called",
@@ -2383,7 +2427,8 @@
             "args": null
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -2395,6 +2440,7 @@
       "status": "pass",
       "disagreement": null,
       "code_passed": true,
+      "counts_as_pass": true,
       "error": null,
       "transcript": [
         {
@@ -2484,7 +2530,8 @@
             "times": null
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": 0
         },
         {
           "kind": "tool_not_called",
@@ -2495,7 +2542,8 @@
             "args": null
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "tool_not_called",
@@ -2506,7 +2554,8 @@
             "args": null
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -2518,6 +2567,7 @@
       "status": "fail",
       "disagreement": null,
       "code_passed": false,
+      "counts_as_pass": false,
       "error": null,
       "transcript": [
         {
@@ -2780,7 +2830,8 @@
             "times": 2
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "tool_called",
@@ -2800,7 +2851,8 @@
               1
             ]
           },
-          "diff": []
+          "diff": [],
+          "call_index": 3
         },
         {
           "kind": "tool_order",
@@ -2817,7 +2869,8 @@
             "check_availability",
             "book_appointment"
           ],
-          "diff": []
+          "diff": [],
+          "call_index": null
         }
       ],
       "judge_verdict": null
@@ -2829,6 +2882,7 @@
       "status": "fail",
       "disagreement": null,
       "code_passed": false,
+      "counts_as_pass": false,
       "error": null,
       "transcript": [
         {
@@ -3148,7 +3202,8 @@
               3
             ]
           },
-          "diff": []
+          "diff": [],
+          "call_index": 3
         },
         {
           "kind": "tool_not_called",
@@ -3161,7 +3216,8 @@
             }
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": null
         },
         {
           "kind": "tool_called",
@@ -3177,7 +3233,8 @@
             "times": null
           },
           "actual": null,
-          "diff": []
+          "diff": [],
+          "call_index": 1
         }
       ],
       "judge_verdict": null
