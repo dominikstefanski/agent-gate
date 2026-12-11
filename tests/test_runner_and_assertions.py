@@ -121,7 +121,7 @@ def test_replay_reproduces_state_and_pins_faults():
     script.insert(3, say("", call("write", key="a", value="new")))
     ep = run_trial(s, ScriptedModel(script))
     assert ep.calls()[1].result.injected
-    again = replay(s, ep.turns, forced=injected_results(ep))
+    again = replay(s, ep.turns, forced=injected_results(ep.turns))
     assert again.final_state == ep.final_state
     assert [c.result.is_error for c in again.calls()] == [c.result.is_error for c in ep.calls()]
     # Without pinning, the timeout would not happen in replay and the results diverge.

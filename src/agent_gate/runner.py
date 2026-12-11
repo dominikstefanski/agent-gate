@@ -64,9 +64,11 @@ def run_trial(
     return Episode(turns=turns, final_state=copy.deepcopy(toolset.state), error=error)
 
 
-def injected_results(episode: Episode) -> dict[int, ToolResult]:
-    """Results produced by scripted faults, keyed by flat call position."""
-    return {i: c.result for i, c in enumerate(episode.calls()) if c.result.injected}
+def injected_results(turns: list[Turn]) -> dict[int, ToolResult]:
+    """Results produced by scripted faults, keyed by flat call position, ready for
+    ``replay(forced=...)``."""
+    calls = (c for turn in turns for step in turn.steps for c in step.calls)
+    return {i: c.result for i, c in enumerate(calls) if c.result.injected}
 
 
 def replay(

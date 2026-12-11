@@ -23,7 +23,7 @@ from datetime import date, timedelta
 from typing import Any, Literal, Protocol
 
 from agent_gate.matchers import is_matcher, match
-from agent_gate.runner import replay
+from agent_gate.runner import injected_results, replay
 from agent_gate.scenario import Scenario, ToolCalled, ToolOrder
 from agent_gate.toolset import Toolset, get_toolset
 from agent_gate.transcript import CallRecord, Episode, Step, Turn
@@ -61,13 +61,9 @@ def _records(turns: list[Turn]) -> Iterator[tuple[Step, CallRecord]]:
                 yield step, rec
 
 
-def _pinned(turns: list[Turn]) -> dict[int, ToolResult]:
-    # Positions are recomputed after each edit; the injected flag travels with the record.
-    return {i: rec.result for i, (_, rec) in enumerate(_records(turns)) if rec.result.injected}
-
-
 def _replay(scenario: Scenario, turns: list[Turn], toolset: type[Toolset]) -> Episode:
-    return replay(scenario, turns, forced=_pinned(turns), toolset_cls=toolset)
+    # Positions are recomputed after each edit; the injected flag travels with the record.
+    return replay(scenario, turns, forced=injected_results(turns), toolset_cls=toolset)
 
 
 def required_call(scenario: Scenario, episode: Episode, toolset: type[Toolset]) -> int | None:

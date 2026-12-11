@@ -220,10 +220,6 @@ def get_toolset(name: str) -> type[Toolset]:
     return _REGISTRY[name]
 
 
-def known_toolsets() -> list[str]:
-    return sorted(set(_REGISTRY) | set(_plugin_names()))
-
-
 def trial_seed(base_seed: int, scenario_id: str, trial: int) -> int:
     """Stable per-trial seed. ``hash()`` is salted per process, so use a real digest."""
     digest = hashlib.sha256(f"{base_seed}:{scenario_id}:{trial}".encode()).digest()
