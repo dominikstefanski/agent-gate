@@ -209,8 +209,14 @@ def validate_expected(expected: Any, path: str) -> list[str]:
                 )
             elif op == "$any" and arg is not True:
                 errors.append(f"{path}.$any: write `$any: true`")
-            elif op == "$one_of" and not (isinstance(arg, list) and arg):
-                errors.append(f"{path}.$one_of: expected a non-empty list")
+            elif op == "$one_of":
+                if not (isinstance(arg, list) and arg):
+                    errors.append(f"{path}.$one_of: expected a non-empty list")
+                else:
+                    for i, option in enumerate(arg):
+                        errors.extend(validate_expected(option, f"{path}.$one_of[{i}]"))
+            elif op == "$contains":
+                errors.extend(validate_expected(arg, f"{path}.$contains"))
             return errors
         for key, sub in expected.items():
             errors.extend(validate_expected(sub, f"{path}.{key}"))

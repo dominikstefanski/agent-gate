@@ -92,3 +92,14 @@ def test_validate_expected_reports_bad_matchers(expected, fragment):
     [error] = validate_expected({"slot": expected}, "args")
     assert error.startswith("args.slot")
     assert fragment in error
+
+
+def test_validate_expected_checks_matchers_nested_in_contains_and_one_of():
+    # Without this, the bad regex would only surface as a re.error during a run.
+    errors = validate_expected(
+        {"tags": {"$contains": {"$regex": "("}}, "slot": {"$one_of": ["a", {"$typ": "string"}]}},
+        "args",
+    )
+    assert len(errors) == 2
+    assert errors[0].startswith("args.tags.$contains.$regex: invalid regular expression")
+    assert errors[1].startswith("args.slot.$one_of[1]: unknown matcher '$typ'")
