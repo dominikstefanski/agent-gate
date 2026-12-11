@@ -160,7 +160,7 @@ def test_reports_count_passes_out_of_graded_trials(monkeypatch, tmp_path):
     assert "<span class='meta'>0/0</span>" in html
     assert "<span class='meta'>0/3</span>" not in html
     junit = ET.parse(tmp_path / "out" / "junit.xml").getroot()
-    messages = [f.get("message") for f in junit.iter("failure")]
+    messages = [f.get("message", "") for f in junit.iter("failure")]
     assert messages and all(m.startswith("0/0 passed") for m in messages)
     assert "cites #None" not in (tmp_path / "out" / "junit.xml").read_text()
 
